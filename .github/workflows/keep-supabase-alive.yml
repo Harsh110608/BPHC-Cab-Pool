@@ -1,0 +1,31 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # Run every Monday and Thursday at 04:00 UTC to prevent 7-day free-tier pause
+    - cron: '0 4 * * 1,4'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase rides REST endpoint
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY secrets."
+            exit 1
+          fi
+          status_code=$(curl -sS -o /dev/null -w "%{http_code}" \
+            -H "apikey: $VITE_SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $VITE_SUPABASE_ANON_KEY" \
+            "$VITE_SUPABASE_URL/rest/v1/rides?select=id&limit=1")
+          echo "Supabase rides REST ping HTTP status: $status_code"
+          # 200 (if allowed) or 401/403 (anon blocked by zero-trust RLS/grants) confirms PostgREST + DB are awake
+          if [ "$status_code" -ne 200 ] && [ "$status_code" -ne 401 ] && [ "$status_code" -ne 403 ]; then
+            echo "Unexpected HTTP status from Supabase: $status_code"
+            exit 1
+          fi
