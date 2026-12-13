@@ -14,44 +14,21 @@ export type Database = {
   }
   public: {
     Tables: {
-      contact_reveal_logs: {
+      private_email_config: {
         Row: {
-          created_at: string
-          id: number
-          requester_email: string
-          requester_name: string
-          requester_user_id: string
-          requester_year_label: string
-          ride_id: string
+          key: string
+          value: string
         }
         ComputedFields: never
         Insert: {
-          created_at?: string
-          id?: never
-          requester_email?: string
-          requester_name?: string
-          requester_user_id: string
-          requester_year_label?: string
-          ride_id: string
+          key: string
+          value: string
         }
         Update: {
-          created_at?: string
-          id?: never
-          requester_email?: string
-          requester_name?: string
-          requester_user_id?: string
-          requester_year_label?: string
-          ride_id?: string
+          key?: string
+          value?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "contact_reveal_logs_ride_id_fkey"
-            columns: ["ride_id"]
-            isOneToOne: false
-            referencedRelation: "rides"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -84,31 +61,115 @@ export type Database = {
         }
         Relationships: []
       }
-      ride_contacts: {
+      ride_messages: {
         Row: {
           created_at: string
-          ride_id: string
-          user_id: string
-          whatsapp_number: string
+          id: string
+          message: string
+          request_id: string
+          sender_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
-          ride_id: string
-          user_id: string
-          whatsapp_number: string
+          id?: string
+          message: string
+          request_id: string
+          sender_id: string
         }
         Update: {
           created_at?: string
-          ride_id?: string
-          user_id?: string
-          whatsapp_number?: string
+          id?: string
+          message?: string
+          request_id?: string
+          sender_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "ride_contacts_ride_id_fkey"
+            foreignKeyName: "ride_messages_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "ride_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ride_reports: {
+        Row: {
+          created_at: string
+          id: string
+          reason: string | null
+          reporter_id: string
+          ride_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          reason?: string | null
+          reporter_id: string
+          ride_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          reason?: string | null
+          reporter_id?: string
+          ride_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ride_reports_ride_id_fkey"
             columns: ["ride_id"]
-            isOneToOne: true
+            isOneToOne: false
+            referencedRelation: "rides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ride_requests: {
+        Row: {
+          created_at: string
+          id: string
+          intro_note: string | null
+          requester_email: string
+          requester_id: string
+          requester_name: string
+          requester_year_label: string
+          ride_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          intro_note?: string | null
+          requester_email?: string
+          requester_id: string
+          requester_name?: string
+          requester_year_label?: string
+          ride_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          intro_note?: string | null
+          requester_email?: string
+          requester_id?: string
+          requester_name?: string
+          requester_year_label?: string
+          ride_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ride_requests_ride_id_fkey"
+            columns: ["ride_id"]
+            isOneToOne: false
             referencedRelation: "rides"
             referencedColumns: ["id"]
           },
@@ -123,6 +184,7 @@ export type Database = {
           flexibility_mins: number
           gender_pref: string
           id: string
+          is_hidden: boolean
           notes: string | null
           origin: string
           poster_admission_year: number
@@ -140,6 +202,7 @@ export type Database = {
           flexibility_mins?: number
           gender_pref?: string
           id?: string
+          is_hidden?: boolean
           notes?: string | null
           origin: string
           poster_admission_year?: number
@@ -156,6 +219,7 @@ export type Database = {
           flexibility_mins?: number
           gender_pref?: string
           id?: string
+          is_hidden?: boolean
           notes?: string | null
           origin?: string
           poster_admission_year?: number
@@ -179,7 +243,7 @@ export type Database = {
         Args: { p_admission_year: number; p_program_code: string }
         Returns: number
       }
-      create_ride_with_contact: {
+      create_ride: {
         Args: {
           p_departure_time: string
           p_destination: string
@@ -189,7 +253,6 @@ export type Database = {
           p_notes: string
           p_origin: string
           p_seats_available: number
-          p_whatsapp_number: string
         }
         Returns: string
       }
@@ -199,7 +262,6 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
-      request_ride_contact: { Args: { p_ride_id: string }; Returns: Json }
       search_rides: {
         Args: {
           p_destination?: string

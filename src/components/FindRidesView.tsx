@@ -4,14 +4,18 @@ import {
   ArrowLeftRight,
   Calendar,
   Clock,
-  ExternalLink,
+  Flag,
+  Loader2,
   MessageCircle,
   RefreshCw,
   RotateCcw,
   Search,
+  Send,
   Shield,
   Sparkles,
+  UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { useRideFilters, type RideFiltersState } from '../context/FiltersContext';
 import { computeAcademicYearInfo } from '../lib/academicYear';
@@ -31,119 +35,145 @@ import {
   getTodayIstDateString,
   istDateTimeToIso,
 } from '../lib/time';
-import { buildWhatsAppUrl } from '../lib/whatsapp';
 import type { Database } from '../types/database';
+import type { ActiveChatTarget } from './ChatModal';
 import { LocationSelect, resolveLocationValue } from './LocationSelect';
 import type { ProfileRow } from './ProfileSetupModal';
 
 type SearchRideRow = Database['public']['Functions']['search_rides']['Returns'][number];
-
-interface ContactRpcPayload {
-  whatsapp_number: string;
-  poster_name: string;
-  origin: string;
-  destination: string;
-  departure_time: string;
-  requester_name: string;
-  requester_year_label: string;
-}
+type RideRequestRow = Database['public']['Tables']['ride_requests']['Row'];
 
 interface FindRidesViewProps {
   profile: ProfileRow;
   onPostRideClick: () => void;
   onManageMyRidesClick: () => void;
+  onOpenChat: (target: ActiveChatTarget) => void;
+  onStatusToast: (msg: string) => void;
 }
 
 export function FindRidesView({
   profile,
   onPostRideClick,
   onManageMyRidesClick,
+  onOpenChat,
+  onStatusToast,
 }: FindRidesViewProps) {
   const { filters, setFilters, clearFilters, hasAnyActiveFilter } = useRideFilters();
   const [appliedFilters, setAppliedFilters] = useState<RideFiltersState>(filters);
   const [page, setPage] = useState(0);
   const [rides, setRides] = useState<SearchRideRow[]>([]);
+  const [requestsByRide, setRequestsByRide] = useState<Record<string, RideRequestRow>>({});
+  const [reportedRideIds, setReportedRideIds] = useState<Set<string>>(new Set());
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [swapRotated, setSwapRotated] = useState(false);
 
-  const [contactingId, setContactingId] = useState<string | null>(null);
-  const [contactErrors, setContactErrors] = useState<Record<string, string>>({});
-  const [fallbackWaUrl, setFallbackWaUrl] = useState<string | null>(null);
-  const fallbackDialogRef = useRef<HTMLDialogElement>(null);
+  // Request-to-Join modal state
+  const [requestTargetRide, setRequestTargetRide] = useState<SearchRideRow | null>(null);
+  const [introNote, setIntroNote] = useState('');
+  const [sendingRequest, setSendingRequest] = useState(false);
+  const [requestError, setRequestError] = useState<string | null>(null);
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
+  const requestDialogRef = useRef<HTMLDialogElement>(null);
+
+  // Red-flag Report modal state
+  const [reportTargetRide, setReportTargetRide] = useState<SearchRideRow | null>(null);
+  const [reportReason, setReportReason] = useState('');
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const reportDialogRef = useRef<HTMLDialogElement>(null);
 
   const todayIst = getTodayIstDateString();
   const myYearInfo = computeAcademicYearInfo(profile.program_code, profile.admission_year);
-  const exclusiveGenderOption =
-    profile.gender === 'female' ? 'Female Only' : 'Male Only';
+  const exclusiveGenderOption = profile.gender === 'female' ? 'Female Only' : 'Male Only';
 
-  const fetchRides = useCallback(async (active: RideFiltersState, pageIndex: number) => {
-    setLoading(true);
-    setFetchError(null);
+  const fetchRides = useCallback(
+    async (active: RideFiltersState, pageIndex: number) => {
+      setLoading(true);
+      setFetchError(null);
 
-    try {
-      const origin = resolveLocationValue(active.originSelect, active.originCustom);
-      const destination = resolveLocationValue(
-        active.destinationSelect,
-        active.destinationCustom
-      );
-
-      let minTimeIso: string | undefined;
-      let maxTimeIso: string | undefined;
-      let targetMs: number | null = null;
-
-      const effectiveDate = active.date || (active.targetTime ? getTodayIstDateString() : '');
-
-      if (active.targetTime && active.timeWindow !== 'day') {
-        const hours = active.timeWindow === '1' ? 1 : 2;
-        const targetIso = istDateTimeToIso(effectiveDate, active.targetTime);
-        targetMs = Date.parse(targetIso);
-        const windowMs = hours * 60 * 60 * 1000;
-        minTimeIso = new Date(targetMs - windowMs).toISOString();
-        maxTimeIso = new Date(targetMs + windowMs).toISOString();
-      } else if (effectiveDate) {
-        const { startIso, endIso } = getIstDayBoundsIso(effectiveDate);
-        minTimeIso = startIso;
-        maxTimeIso = endIso;
-        if (active.targetTime) {
-          targetMs = Date.parse(istDateTimeToIso(effectiveDate, active.targetTime));
-        }
-      }
-
-      const { data, error } = await supabase.rpc('search_rides', {
-        p_origin: origin || undefined,
-        p_destination: destination || undefined,
-        p_min_time: minTimeIso,
-        p_max_time: maxTimeIso,
-        p_gender_pref: active.genderPref,
-        p_year_filter: 'all',
-        p_sort_mode: active.sortMode,
-        p_limit: PAGE_SIZE,
-        p_offset: pageIndex * PAGE_SIZE,
-      });
-
-      if (error) {
-        throw error;
-      }
-
-      let rows = data ?? [];
-      if (targetMs !== null && active.sortMode === 'soonest') {
-        rows = [...rows].sort(
-          (a, b) =>
-            Math.abs(Date.parse(a.departure_time) - targetMs) -
-            Math.abs(Date.parse(b.departure_time) - targetMs)
+      try {
+        const origin = resolveLocationValue(active.originSelect, active.originCustom);
+        const destination = resolveLocationValue(
+          active.destinationSelect,
+          active.destinationCustom
         );
-      }
 
-      setRides(rows);
-      setTotalCount(rows.length > 0 ? Number(rows[0].total_count) : 0);
-    } catch (err) {
-      setFetchError(err instanceof Error ? err.message : 'Unable to load rides right now.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+        let minTimeIso: string | undefined;
+        let maxTimeIso: string | undefined;
+        let targetMs: number | null = null;
+
+        const effectiveDate = active.date || (active.targetTime ? getTodayIstDateString() : '');
+
+        if (active.targetTime && active.timeWindow !== 'day') {
+          const hours = active.timeWindow === '1' ? 1 : 2;
+          const targetIso = istDateTimeToIso(effectiveDate, active.targetTime);
+          targetMs = Date.parse(targetIso);
+          const windowMs = hours * 60 * 60 * 1000;
+          minTimeIso = new Date(targetMs - windowMs).toISOString();
+          maxTimeIso = new Date(targetMs + windowMs).toISOString();
+        } else if (effectiveDate) {
+          const { startIso, endIso } = getIstDayBoundsIso(effectiveDate);
+          minTimeIso = startIso;
+          maxTimeIso = endIso;
+          if (active.targetTime) {
+            targetMs = Date.parse(istDateTimeToIso(effectiveDate, active.targetTime));
+          }
+        }
+
+        const [searchRes, myRequestsRes, myReportsRes] = await Promise.all([
+          supabase.rpc('search_rides', {
+            p_origin: origin || undefined,
+            p_destination: destination || undefined,
+            p_min_time: minTimeIso,
+            p_max_time: maxTimeIso,
+            p_gender_pref: active.genderPref,
+            p_year_filter: 'all',
+            p_sort_mode: active.sortMode,
+            p_limit: PAGE_SIZE,
+            p_offset: pageIndex * PAGE_SIZE,
+          }),
+          supabase
+            .from('ride_requests')
+            .select('*')
+            .eq('requester_id', profile.user_id),
+          supabase
+            .from('ride_reports')
+            .select('ride_id')
+            .eq('reporter_id', profile.user_id),
+        ]);
+
+        if (searchRes.error) {
+          throw searchRes.error;
+        }
+
+        let rows = searchRes.data ?? [];
+        if (targetMs !== null && active.sortMode === 'soonest') {
+          rows = [...rows].sort(
+            (a, b) =>
+              Math.abs(Date.parse(a.departure_time) - targetMs) -
+              Math.abs(Date.parse(b.departure_time) - targetMs)
+          );
+        }
+
+        const reqMap: Record<string, RideRequestRow> = {};
+        for (const req of myRequestsRes.data ?? []) {
+          reqMap[req.ride_id] = req;
+        }
+
+        setRides(rows);
+        setRequestsByRide(reqMap);
+        setReportedRideIds(new Set((myReportsRes.data ?? []).map((r) => r.ride_id)));
+        setTotalCount(rows.length > 0 ? Number(rows[0].total_count) : 0);
+      } catch (err) {
+        setFetchError(err instanceof Error ? err.message : 'Unable to load rides right now.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [profile.user_id]
+  );
 
   useEffect(() => {
     void fetchRides(appliedFilters, page);
@@ -194,81 +224,123 @@ export function FindRidesView({
     setAppliedFilters({ ...appliedFilters, sortMode: nextSort });
   }
 
-  async function handleChatOnWhatsApp(ride: SearchRideRow) {
-    setContactingId(ride.id);
-    setContactErrors((prev) => {
-      const next = { ...prev };
-      delete next[ride.id];
-      return next;
-    });
-
-    // Open blank tab synchronously on user click to prevent mobile popup blocking
-    const popup = window.open('', '_blank');
-
-    try {
-      const { data, error } = await supabase.rpc('request_ride_contact', {
-        p_ride_id: ride.id,
-      });
-
-      if (error) {
-        if (popup && !popup.closed) popup.close();
-        setContactErrors((prev) => ({
-          ...prev,
-          [ride.id]: error.message || 'Unable to start WhatsApp chat right now.',
-        }));
-        return;
-      }
-
-      const payload = data as unknown as ContactRpcPayload | null;
-      if (!payload?.whatsapp_number) {
-        if (popup && !popup.closed) popup.close();
-        setContactErrors((prev) => ({
-          ...prev,
-          [ride.id]: 'Contact details could not be loaded for this ride.',
-        }));
-        return;
-      }
-
-      const waUrl = buildWhatsAppUrl({
-        whatsappNumber: payload.whatsapp_number,
-        posterName: payload.poster_name,
-        myName: payload.requester_name,
-        myYearLabel: payload.requester_year_label,
-        origin: payload.origin,
-        destination: payload.destination,
-        departureTimeIso: payload.departure_time,
-      });
-
-      if (popup && !popup.closed) {
-        try {
-          popup.opener = null;
-          popup.location.href = waUrl;
-        } catch {
-          popup.close();
-          setFallbackWaUrl(waUrl);
-          fallbackDialogRef.current?.showModal();
-        }
-      } else {
-        setFallbackWaUrl(waUrl);
-        fallbackDialogRef.current?.showModal();
-      }
-    } catch (err) {
-      if (popup && !popup.closed) popup.close();
-      setContactErrors((prev) => ({
-        ...prev,
-        [ride.id]: err instanceof Error ? err.message : 'Unable to start WhatsApp chat.',
-      }));
-    } finally {
-      setContactingId(null);
-    }
+  // Request-to-Join handlers
+  function openRequestModal(ride: SearchRideRow) {
+    setRequestTargetRide(ride);
+    setIntroNote('');
+    setRequestError(null);
+    requestDialogRef.current?.showModal();
   }
 
-  function closeFallbackDialog() {
-    if (fallbackDialogRef.current) {
-      fallbackDialogRef.current.close();
-      fallbackDialogRef.current.returnValue = '';
+  function closeRequestModal() {
+    if (requestDialogRef.current) {
+      requestDialogRef.current.close();
+      requestDialogRef.current.returnValue = '';
     }
-    setFallbackWaUrl(null);
+    setRequestTargetRide(null);
+    setRequestError(null);
+  }
+
+  async function handleSendRequest(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!requestTargetRide) return;
+
+    setSendingRequest(true);
+    setRequestError(null);
+
+    const { data, error } = await supabase
+      .from('ride_requests')
+      .insert({
+        ride_id: requestTargetRide.id,
+        requester_id: profile.user_id,
+        intro_note: introNote.trim() || null,
+      })
+      .select()
+      .single();
+
+    if (error || !data) {
+      const msg = error?.message || 'Unable to send request.';
+      setRequestError(
+        error?.code === '23505'
+          ? 'You have already sent a request for this ride.'
+          : msg
+      );
+      setSendingRequest(false);
+      return;
+    }
+
+    setRequestsByRide((prev) => ({ ...prev, [data.ride_id]: data }));
+    setSendingRequest(false);
+    closeRequestModal();
+    onStatusToast('Join request sent! You will get an email once accepted.');
+  }
+
+  async function handleWithdrawRequest(req: RideRequestRow) {
+    setWithdrawingId(req.id);
+    const { error } = await supabase
+      .from('ride_requests')
+      .delete()
+      .eq('id', req.id)
+      .eq('status', 'pending');
+
+    if (error) {
+      setFetchError(error.message || 'Could not withdraw request.');
+    } else {
+      setRequestsByRide((prev) => {
+        const next = { ...prev };
+        delete next[req.ride_id];
+        return next;
+      });
+      onStatusToast('Pending request withdrawn.');
+    }
+    setWithdrawingId(null);
+  }
+
+  // Report handlers
+  function openReportModal(ride: SearchRideRow) {
+    setReportTargetRide(ride);
+    setReportReason('');
+    setReportError(null);
+    reportDialogRef.current?.showModal();
+  }
+
+  function closeReportModal() {
+    if (reportDialogRef.current) {
+      reportDialogRef.current.close();
+      reportDialogRef.current.returnValue = '';
+    }
+    setReportTargetRide(null);
+    setReportError(null);
+  }
+
+  async function handleSubmitReport(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!reportTargetRide) return;
+
+    setSubmittingReport(true);
+    setReportError(null);
+
+    const { error } = await supabase.from('ride_reports').insert({
+      ride_id: reportTargetRide.id,
+      reporter_id: profile.user_id,
+      reason: reportReason.trim() || null,
+    });
+
+    if (error) {
+      setReportError(
+        error.code === '23505'
+          ? 'You have already reported this ride.'
+          : error.message || 'Unable to submit report.'
+      );
+      setSubmittingReport(false);
+      return;
+    }
+
+    const reportedId = reportTargetRide.id;
+    setReportedRideIds((prev) => new Set(prev).add(reportedId));
+    setSubmittingReport(false);
+    closeReportModal();
+    onStatusToast('Report submitted. Rides with 2 reports are hidden automatically.');
   }
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -524,7 +596,7 @@ export function FindRidesView({
             No matching open rides right now
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Post your own ride so batchmates heading the same way can reach out to you.
+            Post your own ride so batchmates heading the same way can send you a join request.
           </p>
           <button
             type="button"
@@ -538,9 +610,9 @@ export function FindRidesView({
         <section aria-label="Available rides" className="space-y-3.5">
           <ul className="space-y-3.5">
             {rides.map((ride) => {
-              const contactError = contactErrors[ride.id];
-              const isContacting = contactingId === ride.id;
               const isOwner = ride.user_id === profile.user_id;
+              const existingReq = requestsByRide[ride.id];
+              const isReported = reportedRideIds.has(ride.id);
 
               const posterYear = computeAcademicYearInfo(
                 ride.poster_program_code,
@@ -553,7 +625,7 @@ export function FindRidesView({
                   key={ride.id}
                   className="rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-sm transition hover:shadow-md space-y-4"
                 >
-                  {/* Header: Poster + Year Badges */}
+                  {/* Header: Poster + Year Badges + Report Flag */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-slate-900">
@@ -570,10 +642,25 @@ export function FindRidesView({
                       )}
                     </div>
 
-                    {isOwner && (
+                    {isOwner ? (
                       <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800 border border-teal-200/70">
                         Your ride
                       </span>
+                    ) : isReported ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 border border-red-200">
+                        <Flag className="h-3 w-3" aria-hidden="true" />
+                        Reported
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openReportModal(ride)}
+                        aria-label={`Report ride by ${ride.display_name}`}
+                        className="min-h-9 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-400 transition hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                      >
+                        <Flag className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />
+                        <span>Report</span>
+                      </button>
                     )}
                   </div>
 
@@ -627,16 +714,7 @@ export function FindRidesView({
                     </p>
                   )}
 
-                  {contactError && (
-                    <div
-                      role="alert"
-                      className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 flex items-start gap-2"
-                    >
-                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span>{contactError}</span>
-                    </div>
-                  )}
-
+                  {/* Action Footer */}
                   {isOwner ? (
                     <div className="pt-1">
                       <button
@@ -647,20 +725,58 @@ export function FindRidesView({
                         Manage in My Rides
                       </button>
                     </div>
-                  ) : (
-                    <div className="pt-1 space-y-2">
+                  ) : !existingReq ? (
+                    <div className="pt-1">
                       <button
                         type="button"
-                        onClick={() => void handleChatOnWhatsApp(ride)}
-                        disabled={isContacting}
-                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                        onClick={() => openRequestModal(ride)}
+                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
+                      >
+                        <UserPlus className="h-4 w-4" aria-hidden="true" />
+                        Request to Join
+                      </button>
+                    </div>
+                  ) : existingReq.status === 'pending' ? (
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      <span className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2 text-xs font-semibold text-amber-900">
+                        <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                        Request Pending
+                      </span>
+                      <button
+                        type="button"
+                        disabled={withdrawingId === existingReq.id}
+                        onClick={() => void handleWithdrawRequest(existingReq)}
+                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                      >
+                        {withdrawingId === existingReq.id ? 'Withdrawing...' : 'Withdraw'}
+                      </button>
+                    </div>
+                  ) : existingReq.status === 'accepted' ? (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenChat({
+                            requestId: existingReq.id,
+                            rideId: ride.id,
+                            partnerName: ride.display_name,
+                            partnerYearLabel: posterYear.yearLabel,
+                            origin: ride.origin,
+                            destination: ride.destination,
+                            departureTimeIso: ride.departure_time,
+                          })
+                        }
+                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
                       >
                         <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                        {isContacting ? 'Opening WhatsApp...' : 'Chat on WhatsApp'}
+                        Accepted — Open Chat
                       </button>
-                      <p className="text-[11px] text-slate-500 leading-snug">
-                        Opens WhatsApp directly. Your name, year &amp; college email are logged for the ride owner&apos;s safety.
-                      </p>
+                    </div>
+                  ) : (
+                    <div className="pt-1">
+                      <span className="min-h-10 inline-flex items-center rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-500">
+                        Declined
+                      </span>
                     </div>
                   )}
                 </li>
@@ -694,42 +810,150 @@ export function FindRidesView({
         </section>
       )}
 
-      {/* Popup-Blocked Fallback Modal (Never renders raw phone digits) */}
+      {/* Request to Join Modal */}
       <dialog
-        ref={fallbackDialogRef}
-        aria-labelledby="wa-fallback-title"
-        onClose={closeFallbackDialog}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+        ref={requestDialogRef}
+        aria-labelledby="request-modal-title"
+        onClose={closeRequestModal}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
       >
-        <h1 id="wa-fallback-title" className="text-lg font-bold text-slate-900">
-          Open WhatsApp Chat
-        </h1>
-        <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-          Your browser blocked automatic tab opening. Tap below to open WhatsApp directly with your pre-filled message.
-        </p>
-
-        <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 id="request-modal-title" className="text-lg font-bold text-slate-900">
+              Request to Join Ride
+            </h1>
+            {requestTargetRide && (
+              <p className="mt-1 text-xs text-slate-500">
+                {requestTargetRide.origin} → {requestTargetRide.destination} •{' '}
+                {formatIstDateTime(requestTargetRide.departure_time)}
+              </p>
+            )}
+          </div>
           <button
             type="button"
-            autoFocus
-            onClick={closeFallbackDialog}
-            className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            aria-label="Close modal"
+            onClick={closeRequestModal}
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
           >
-            Cancel
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
-          {fallbackWaUrl && (
-            <a
-              href={fallbackWaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setTimeout(closeFallbackDialog, 150)}
-              className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105"
-            >
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              Open WhatsApp
-            </a>
-          )}
         </div>
+
+        {requestError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 flex items-start gap-2"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{requestError}</span>
+          </div>
+        )}
+
+        <form onSubmit={(e) => void handleSendRequest(e)} className="mt-4 space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label htmlFor="req-intro-note" className="block text-sm font-medium text-slate-700">
+                Intro Note (optional)
+              </label>
+              <span className="text-xs text-slate-400">{introNote.length}/250</span>
+            </div>
+            <textarea
+              id="req-intro-note"
+              rows={3}
+              maxLength={250}
+              autoFocus
+              value={introNote}
+              onChange={(e) => setIntroNote(e.target.value)}
+              placeholder="1 person, 1 suitcase, ready by 4:45 AM"
+              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+            />
+            <p className="text-[11px] text-slate-500">
+              Your name, year, and BITS email will be shown to the ride poster so they can review and accept.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={closeRequestModal}
+              className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={sendingRequest}
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105 disabled:opacity-60 cursor-pointer"
+            >
+              {sendingRequest ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Send className="h-4 w-4" aria-hidden="true" />
+              )}
+              {sendingRequest ? 'Sending...' : 'Send Request'}
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      {/* Red Flag Report Modal */}
+      <dialog
+        ref={reportDialogRef}
+        aria-labelledby="report-modal-title"
+        onClose={closeReportModal}
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+      >
+        <h1 id="report-modal-title" className="text-lg font-bold text-slate-900">
+          Report this ride?
+        </h1>
+        <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+          Flag suspicious, spam, or inappropriate rides. Rides reported by 2 different students are hidden automatically.
+        </p>
+
+        {reportError && (
+          <div
+            role="alert"
+            className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-800"
+          >
+            {reportError}
+          </div>
+        )}
+
+        <form onSubmit={(e) => void handleSubmitReport(e)} className="mt-4 space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="report-reason" className="block text-sm font-medium text-slate-700">
+              Reason (optional)
+            </label>
+            <input
+              id="report-reason"
+              type="text"
+              maxLength={200}
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              placeholder="e.g., Duplicate spam or wrong route"
+              className="w-full min-h-11 rounded-xl border border-slate-300/90 bg-white px-3.5 py-2 text-sm text-slate-900"
+            />
+          </div>
+
+          <div className="flex flex-wrap justify-end gap-2.5">
+            <button
+              type="button"
+              autoFocus
+              onClick={closeReportModal}
+              className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submittingReport}
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+            >
+              <Flag className="h-4 w-4" aria-hidden="true" />
+              {submittingReport ? 'Reporting...' : 'Submit Report'}
+            </button>
+          </div>
+        </form>
       </dialog>
     </div>
   );

@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { CheckCircle2, X } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
+import { ChatModal, type ActiveChatTarget } from './components/ChatModal';
 import { FindRidesView } from './components/FindRidesView';
+import { Footer } from './components/Footer';
 import { MyRidesView } from './components/MyRidesView';
 import { NavBar, type AppTab } from './components/NavBar';
 import { PostRideView } from './components/PostRideView';
+import { PrivacyModal } from './components/PrivacyModal';
 import { ProfileSetupModal, type ProfileRow } from './components/ProfileSetupModal';
 import { FiltersProvider, clearStoredFilters, useRideFilters } from './context/FiltersContext';
 import { computeAcademicYearInfo } from './lib/academicYear';
@@ -58,6 +61,10 @@ function AppShell() {
   );
   const [activeTab, setActiveTab] = useState<AppTab>('find');
   const [feedRefreshKey, setFeedRefreshKey] = useState(0);
+  const [pendingInboxCount, setPendingInboxCount] = useState(0);
+
+  const [activeChat, setActiveChat] = useState<ActiveChatTarget | null>(null);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -72,19 +79,48 @@ function AppShell() {
     }, 4500);
   }, []);
 
-  const loadProfile = useCallback(async (userId: string) => {
-    setProfileLoading(true);
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
+  const refreshInboxCount = useCallback(async (userId: string) => {
+    const expiryCutoff = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+    const { data: myRides } = await supabase
+      .from('rides')
+      .select('id')
       .eq('user_id', userId)
-      .maybeSingle();
+      .gt('departure_time', expiryCutoff);
 
-    if (!error) {
-      setProfile(data ?? null);
+    const rideIds = (myRides ?? []).map((r) => r.id);
+    if (rideIds.length === 0) {
+      setPendingInboxCount(0);
+      return;
     }
-    setProfileLoading(false);
+
+    const { count } = await supabase
+      .from('ride_requests')
+      .select('id', { count: 'exact', head: true })
+      .in('ride_id', rideIds)
+      .eq('status', 'pending');
+
+    setPendingInboxCount(count ?? 0);
   }, []);
+
+  const loadProfile = useCallback(
+    async (userId: string) => {
+      setProfileLoading(true);
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (!error) {
+        setProfile(data ?? null);
+        if (data) {
+          void refreshInboxCount(userId);
+        }
+      }
+      setProfileLoading(false);
+    },
+    [refreshInboxCount]
+  );
 
   useEffect(() => {
     let active = true;
@@ -98,8 +134,9 @@ function AppShell() {
         clearFilters();
         setSession(null);
         setProfile(null);
+        setPendingInboxCount(0);
         setAccessDeniedMessage(
-          'Only authorized campus Google accounts are permitted. You have been signed out.'
+          'Only @hyderabad.bits-pilani.ac.in Google accounts are permitted. You have been signed out.'
         );
         return;
       }
@@ -109,6 +146,7 @@ function AppShell() {
         await loadProfile(nextSession.user.id);
       } else {
         setProfile(null);
+        setPendingInboxCount(0);
       }
     }
 
@@ -126,6 +164,8 @@ function AppShell() {
         clearStoredFilters();
         clearFilters();
         setProfile(null);
+        setActiveChat(null);
+        setPendingInboxCount(0);
         setActiveTab('find');
       }
       void handleSession(nextSession);
@@ -136,6 +176,11 @@ function AppShell() {
       subscription.unsubscribe();
     };
   }, [clearFilters, loadProfile]);
+
+  useEffect(() => {
+    if (!session || !profile) return;
+    void refreshInboxCount(session.user.id);
+  }, [activeTab, session, profile, refreshInboxCount]);
 
   useEffect(() => {
     if (!session) {
@@ -149,7 +194,7 @@ function AppShell() {
     const titles: Record<AppTab, string> = {
       find: 'Find a Ride | BPHC Cab Pool',
       post: 'Post a Ride | BPHC Cab Pool',
-      'my-rides': 'My Rides | BPHC Cab Pool',
+      'my-rides': 'My Rides & Inbox | BPHC Cab Pool',
     };
     document.title = titles[activeTab];
   }, [session, profile, activeTab]);
@@ -157,9 +202,11 @@ function AppShell() {
   async function handleSignOut() {
     clearStoredFilters();
     clearFilters();
+    setActiveChat(null);
     await supabase.auth.signOut();
     setSession(null);
     setProfile(null);
+    setPendingInboxCount(0);
     setActiveTab('find');
   }
 
@@ -175,31 +222,38 @@ function AppShell() {
 
   if (!session) {
     return (
-      <AuthGate
-        accessDeniedMessage={accessDeniedMessage}
-        onDismissError={() => setAccessDeniedMessage(null)}
-      />
+      <>
+        <AuthGate
+          accessDeniedMessage={accessDeniedMessage}
+          onDismissError={() => setAccessDeniedMessage(null)}
+          onOpenPrivacy={() => setPrivacyOpen(true)}
+        />
+        <PrivacyModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+      </>
     );
   }
 
   if (!profile) {
     return (
-      <ProfileSetupModal
-        userId={session.user.id}
-        email={session.user.email ?? ''}
-        defaultDisplayName={extractDefaultName(session)}
-        onProfileSaved={(saved) => {
-          setProfile(saved);
-          showToast('Profile saved! Welcome to BPHC Cab Pool.');
-        }}
-      />
+      <>
+        <ProfileSetupModal
+          userId={session.user.id}
+          email={session.user.email ?? ''}
+          defaultDisplayName={extractDefaultName(session)}
+          onProfileSaved={(saved) => {
+            setProfile(saved);
+            showToast('Profile saved! Welcome to BPHC Cab Pool.');
+          }}
+        />
+        <PrivacyModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+      </>
     );
   }
 
   const myYearInfo = computeAcademicYearInfo(profile.program_code, profile.admission_year);
 
   return (
-    <div className="min-h-dvh pb-24 sm:pb-12">
+    <div className="min-h-dvh flex flex-col pb-24 sm:pb-8">
       <a
         href="#main-content"
         className="visually-hidden fixed left-3 top-3 z-50 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
@@ -212,17 +266,18 @@ function AppShell() {
         onTabChange={setActiveTab}
         studentName={profile.display_name}
         yearLabel={myYearInfo.yearLabel}
+        pendingInboxCount={pendingInboxCount}
         onSignOut={() => void handleSignOut()}
       />
 
-      {/* Accessible Non-Blocking Toast Region */}
+      {/* Accessible Non-Blocking Toast Region (hidden while a modal dialog is open) */}
       <div
         role="region"
         aria-label="Notifications"
         aria-live="polite"
         className="fixed bottom-20 sm:bottom-6 right-4 z-30 max-w-sm"
       >
-        {toastMessage && (
+        {toastMessage && !activeChat && !privacyOpen && (
           <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-white/95 backdrop-blur-md px-4 py-3 text-xs font-semibold text-slate-800 shadow-lg">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
             <span>{toastMessage}</span>
@@ -238,13 +293,15 @@ function AppShell() {
         )}
       </div>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto max-w-4xl px-4 py-6">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
         {activeTab === 'find' && (
           <FindRidesView
             key={feedRefreshKey}
             profile={profile}
             onPostRideClick={() => setActiveTab('post')}
             onManageMyRidesClick={() => setActiveTab('my-rides')}
+            onOpenChat={setActiveChat}
+            onStatusToast={showToast}
           />
         )}
 
@@ -263,10 +320,22 @@ function AppShell() {
           <MyRidesView
             currentUserId={profile.user_id}
             onPostRideClick={() => setActiveTab('post')}
+            onOpenChat={setActiveChat}
+            onRequestsUpdated={() => void refreshInboxCount(profile.user_id)}
             onStatusToast={showToast}
           />
         )}
       </main>
+
+      <Footer onOpenPrivacy={() => setPrivacyOpen(true)} />
+
+      <ChatModal
+        chatTarget={activeChat}
+        currentUserId={profile.user_id}
+        onClose={() => setActiveChat(null)}
+      />
+
+      <PrivacyModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

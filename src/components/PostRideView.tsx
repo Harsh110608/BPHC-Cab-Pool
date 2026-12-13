@@ -5,8 +5,8 @@ import {
   CalendarClock,
   CheckCircle2,
   Loader2,
-  Lock,
   MapPin,
+  MessageSquareLock,
   ShieldCheck,
   Users,
 } from 'lucide-react';
@@ -15,8 +15,6 @@ import {
   CO_TRAVELER_PILLS,
   CUSTOM_LOCATION_OPTION,
   FLEXIBILITY_PILLS,
-  WHATSAPP_REGEX,
-  WHATSAPP_STORAGE_KEY,
   getAllowedGenderPrefs,
   type CoTravelerCount,
   type FlexibilityMins,
@@ -31,14 +29,6 @@ interface PostRideViewProps {
   profile: ProfileRow;
   onRideCreated: (message: string) => void;
   onGoToMyRides: () => void;
-}
-
-function getStoredWhatsApp(): string {
-  try {
-    return localStorage.getItem(WHATSAPP_STORAGE_KEY) ?? '';
-  } catch {
-    return '';
-  }
 }
 
 function getIstDateKey(iso: string): string {
@@ -83,9 +73,6 @@ export function PostRideView({
   const [genderPref, setGenderPref] = useState<GenderPref>('Any');
 
   const [displayName, setDisplayName] = useState(profile.display_name);
-  const [whatsappNumber, setWhatsappNumber] = useState(getStoredWhatsApp);
-  // Strictly opt-in: unchecked by default
-  const [rememberNumber, setRememberNumber] = useState(false);
   const [notes, setNotes] = useState('');
 
   const [swapRotated, setSwapRotated] = useState(false);
@@ -95,7 +82,6 @@ export function PostRideView({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [phoneTouched, setPhoneTouched] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   function handleSwapLocations() {
@@ -109,8 +95,6 @@ export function PostRideView({
   const trimmedName = displayName.trim();
   const resolvedOrigin = resolveLocationValue(originSelect, originCustom);
   const resolvedDestination = resolveLocationValue(destinationSelect, destinationCustom);
-  const cleanPhone = whatsappNumber.replace(/\D/g, '');
-  const isPhoneValid = WHATSAPP_REGEX.test(cleanPhone);
   const isSameRoute =
     resolvedOrigin.length > 0 &&
     resolvedDestination.length > 0 &&
@@ -119,7 +103,6 @@ export function PostRideView({
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSubmitAttempted(true);
-    setPhoneTouched(true);
     setFormError(null);
     setShowManageLink(false);
     setSuccessMessage(null);
@@ -166,12 +149,6 @@ export function PostRideView({
       return;
     }
 
-    if (!isPhoneValid) {
-      setFormError('Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
-      document.getElementById('post-whatsapp')?.focus();
-      return;
-    }
-
     let departureIso: string;
     try {
       departureIso = istDateTimeToIso(date, time);
@@ -189,7 +166,6 @@ export function PostRideView({
     setSubmitting(true);
 
     try {
-      // Frontend duplicate pre-check before RPC
       const { data: existingRides } = await supabase
         .from('rides')
         .select('id, origin, destination, departure_time, status')
@@ -212,21 +188,7 @@ export function PostRideView({
         return;
       }
 
-      if (rememberNumber) {
-        try {
-          localStorage.setItem(WHATSAPP_STORAGE_KEY, cleanPhone);
-        } catch {
-          // Ignore storage quota errors
-        }
-      } else {
-        try {
-          localStorage.removeItem(WHATSAPP_STORAGE_KEY);
-        } catch {
-          // Ignore storage errors
-        }
-      }
-
-      const { error } = await supabase.rpc('create_ride_with_contact', {
+      const { error } = await supabase.rpc('create_ride', {
         p_display_name: trimmedName,
         p_origin: resolvedOrigin,
         p_destination: resolvedDestination,
@@ -235,7 +197,6 @@ export function PostRideView({
         p_seats_available: coTravelers,
         p_gender_pref: genderPref,
         p_notes: notes.trim(),
-        p_whatsapp_number: cleanPhone,
       });
 
       if (error) {
@@ -265,7 +226,7 @@ export function PostRideView({
       setNotes('');
       setSubmitAttempted(false);
 
-      const okMsg = 'Ride posted! Eligible BPHC students can now reach out via WhatsApp.';
+      const okMsg = 'Ride posted! Students can now send you a join request.';
       setSuccessMessage(okMsg);
       onRideCreated(okMsg);
     } catch (err) {
@@ -280,7 +241,7 @@ export function PostRideView({
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Post a Ride</h1>
         <p className="text-xs text-slate-500">
-          Share your cab plan with verified campus students • Max 3 active upcoming rides
+          Share your cab plan with verified BPHC students • Max 3 active upcoming rides
         </p>
       </div>
 
@@ -549,12 +510,12 @@ export function PostRideView({
 
         <hr className="border-slate-100" />
 
-        {/* Section 4: Contact & Privacy */}
-        <section aria-labelledby="section-contact" className="space-y-4">
+        {/* Section 4: Details & Approval-Only Privacy */}
+        <section aria-labelledby="section-details" className="space-y-4">
           <div className="flex items-center gap-2 text-slate-900">
             <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
-            <h2 id="section-contact" className="text-sm font-bold uppercase tracking-wider text-slate-700">
-              4. Contact &amp; Privacy
+            <h2 id="section-details" className="text-sm font-bold uppercase tracking-wider text-slate-700">
+              4. Ride Details &amp; Privacy
             </h2>
           </div>
 
@@ -576,77 +537,6 @@ export function PostRideView({
             />
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor="post-whatsapp" className="block text-sm font-medium text-slate-700">
-              WhatsApp Number (10-digit Indian mobile){' '}
-              <span className="text-red-600" aria-hidden="true">*</span>
-            </label>
-            <div className="flex items-stretch">
-              <span className="inline-flex items-center rounded-l-xl border border-r-0 border-slate-300/90 bg-slate-50 px-3.5 text-sm font-semibold text-slate-600">
-                +91
-              </span>
-              <input
-                id="post-whatsapp"
-                name="whatsapp"
-                type="text"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                maxLength={10}
-                required
-                pattern="[6-9][0-9]{9}"
-                aria-describedby="post-privacy-shield"
-                aria-invalid={phoneTouched && !isPhoneValid ? 'true' : 'false'}
-                value={whatsappNumber}
-                onChange={(e) => {
-                  setWhatsappNumber(e.target.value.replace(/\D/g, '').slice(0, 10));
-                  if (formError) setFormError(null);
-                }}
-                onBlur={() => setPhoneTouched(true)}
-                placeholder="9876543210"
-                className={`field-input w-full min-h-12 rounded-r-xl border px-3.5 py-2.5 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20 ${
-                  phoneTouched && !isPhoneValid
-                    ? 'border-red-500 bg-red-50'
-                    : 'border-slate-300/90 bg-white'
-                }`}
-              />
-            </div>
-            {phoneTouched && !isPhoneValid && (
-              <p className="text-xs text-red-700">
-                Enter a 10-digit mobile number starting with 6, 7, 8, or 9.
-              </p>
-            )}
-
-            {/* High-Trust Privacy Shield Callout */}
-            <div
-              id="post-privacy-shield"
-              className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 to-teal-50/70 p-4 text-xs text-emerald-950 space-y-2"
-            >
-              <div className="flex items-center gap-2 font-bold text-emerald-900">
-                <Lock className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-                <span>Your number stays protected &amp; never publicly listed.</span>
-              </div>
-              <ul className="space-y-1 text-emerald-900/90 pl-1">
-                <li>• Hidden from ride cards and page code — never displayed or searchable.</li>
-                <li>• Only opens via direct WhatsApp handoff for eligible verified campus accounts (capped at 5 contacts/day).</li>
-                <li>• Every student who clicks to chat has their name, year &amp; email logged for you in <strong>My Rides</strong>.</li>
-                <li>• Locks immediately when you tap <strong>Mark as Full</strong> and auto-deletes after your ride ends.</li>
-              </ul>
-            </div>
-
-            <label className="inline-flex items-start gap-2 pt-1 text-xs text-slate-600 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={rememberNumber}
-                onChange={(e) => setRememberNumber(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded accent-teal-700"
-              />
-              <span>
-                Remember my WhatsApp number on this device{' '}
-                <span className="text-slate-400">(Optional — saved locally in this browser only)</span>
-              </span>
-            </label>
-          </div>
-
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="post-notes" className="block text-sm font-medium text-slate-700">
@@ -664,6 +554,16 @@ export function PostRideView({
               placeholder="e.g., Flight AI 542 lands at 5:30 PM, 2 trolley bags"
               className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
             />
+          </div>
+
+          <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 to-teal-50/70 p-4 text-xs text-emerald-950 space-y-1.5">
+            <div className="flex items-center gap-2 font-bold text-emerald-900">
+              <MessageSquareLock className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+              <span>Zero phone numbers stored</span>
+            </div>
+            <p className="text-emerald-900/90 leading-relaxed">
+              Interested students send a join request with their verified BITS ID. You choose whether to accept and open a private 1-on-1 chat (auto-deleted 2 hours after departure).
+            </p>
           </div>
         </section>
 

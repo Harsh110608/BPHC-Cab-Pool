@@ -1,13 +1,19 @@
 import { useState } from 'react';
-import { Car, Clock, Lock, ShieldCheck } from 'lucide-react';
+import { Car, Clock, Lock, MessageSquareLock, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { Footer } from './Footer';
 
 interface AuthGateProps {
   accessDeniedMessage: string | null;
   onDismissError: () => void;
+  onOpenPrivacy: () => void;
 }
 
-export function AuthGate({ accessDeniedMessage, onDismissError }: AuthGateProps) {
+export function AuthGate({
+  accessDeniedMessage,
+  onDismissError,
+  onOpenPrivacy,
+}: AuthGateProps) {
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -62,7 +68,7 @@ export function AuthGate({ accessDeniedMessage, onDismissError }: AuthGateProps)
               role="alert"
               className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
             >
-              <p className="font-semibold">Access notice</p>
+              <p className="font-semibold">Campus access required</p>
               <p className="mt-1 leading-snug">{displayError}</p>
             </div>
           )}
@@ -94,21 +100,27 @@ export function AuthGate({ accessDeniedMessage, onDismissError }: AuthGateProps)
             </h2>
             <ul className="space-y-2.5 text-xs text-slate-600">
               <li className="flex items-start gap-2.5">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700 mt-0.5" aria-hidden="true" />
+                <Lock className="h-4 w-4 shrink-0 text-teal-700 mt-0.5" aria-hidden="true" />
                 <span>
-                  Gender-specific rides are strictly enforced and hidden from ineligible profiles.
+                  Zero stored phone numbers—we never ask for your number on signup or ride posting.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
-                <Lock className="h-4 w-4 shrink-0 text-teal-700 mt-0.5" aria-hidden="true" />
+                <MessageSquareLock className="h-4 w-4 shrink-0 text-teal-700 mt-0.5" aria-hidden="true" />
                 <span>
-                  Phone numbers are never printed on pages—only direct WhatsApp handoffs capped at 5/day with full owner logs.
+                  Approval-only private 1-on-1 chat: review a student&apos;s verified BITS ID before accepting.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock className="h-4 w-4 shrink-0 text-teal-700 mt-0.5" aria-hidden="true" />
                 <span>
-                  Expired rides and contact numbers are automatically purged 2 hours after departure.
+                  All rides, requests, and chat messages auto-delete 2 hours after departure.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700 mt-0.5" aria-hidden="true" />
+                <span>
+                  Gender-specific rides are strictly isolated and protected by a 5-requests/day limit.
                 </span>
               </li>
             </ul>
@@ -116,9 +128,7 @@ export function AuthGate({ accessDeniedMessage, onDismissError }: AuthGateProps)
         </div>
       </main>
 
-      <footer className="mt-6 text-center text-xs text-slate-400">
-        BITS Pilani Hyderabad Campus • Student Cab Pooling Utility
-      </footer>
+      <Footer onOpenPrivacy={onOpenPrivacy} />
     </div>
   );
 }

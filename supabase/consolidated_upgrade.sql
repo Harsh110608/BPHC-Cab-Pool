@@ -1,15 +1,36 @@
 -- ============================================================================
 -- BPHC Cab Pool — Consolidated, Ready-to-Run Supabase SQL Script
--- Includes: Tables, Profiles & Gender Lock, Dynamic August 1st Year Roll-up,
--- RLS Policies, Duplicate Prevention Unique Index, Hardened RPCs, & pg_cron.
--- Safe & idempotent: can be pasted and run once in Supabase SQL Editor.
+-- Architecture: Zero Stored Phone Numbers | Request -> Accept -> 1-on-1 Chat
+--               pg_net Email Notifications | Red-Flag Auto-Hide | pg_cron
+-- Safe & idempotent: paste and run once in the Supabase SQL Editor.
 -- ============================================================================
 
--- 1. Enable pg_cron extension
+-- 1. Extensions (pg_cron + pg_net)
 create extension if not exists pg_cron with schema pg_catalog;
 grant usage on schema cron to postgres;
 
--- 2. Base Tables (rides, ride_contacts, contact_reveal_logs, profiles)
+create extension if not exists pg_net;
+
+-- 2. Remove Legacy Phone / WhatsApp Artifacts
+drop function if exists public.request_ride_contact(uuid);
+drop function if exists public.reveal_ride_contact(uuid);
+drop function if exists public.create_ride_with_contact(
+  text, text, text, timestamptz, smallint, smallint, text, text, text
+);
+drop table if exists public.ride_contacts cascade;
+drop table if exists public.contact_reveal_logs cascade;
+
+-- 3. Core Tables
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  display_name text not null check (char_length(btrim(display_name)) between 2 and 50),
+  email text not null,
+  gender text not null check (gender in ('male', 'female')),
+  program_code text not null check (program_code in ('f', 'h', 'p', 'other')),
+  admission_year integer not null check (admission_year between 2000 and 2100),
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.rides (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -26,12 +47,14 @@ create table if not exists public.rides (
   gender_pref text not null default 'Any' check (gender_pref in ('Any', 'Female Only', 'Male Only')),
   notes text check (notes is null or char_length(notes) <= 200),
   status text not null default 'open' check (status in ('open', 'full')),
+  is_hidden boolean not null default false,
   poster_program_code text not null default 'f',
   poster_admission_year integer not null default 2026,
   created_at timestamptz not null default now()
 );
 
 alter table public.rides
+  add column if not exists is_hidden boolean not null default false,
   add column if not exists poster_program_code text not null default 'f',
   add column if not exists poster_admission_year integer not null default 2026;
 
@@ -47,63 +70,50 @@ alter table public.rides drop constraint if exists rides_flexibility_mins_check;
 alter table public.rides add constraint rides_flexibility_mins_check
   check (flexibility_mins in (15, 30, 60, 90, 120));
 
-create table if not exists public.ride_contacts (
-  ride_id uuid primary key references public.rides(id) on delete cascade,
-  user_id uuid not null references auth.users(id) on delete cascade,
-  whatsapp_number text not null check (whatsapp_number ~ '^[6-9][0-9]{9}$'),
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.contact_reveal_logs (
-  id bigint generated always as identity primary key,
-  requester_user_id uuid not null references auth.users(id) on delete cascade,
+create table if not exists public.ride_requests (
+  id uuid primary key default gen_random_uuid(),
   ride_id uuid not null references public.rides(id) on delete cascade,
+  requester_id uuid not null references auth.users(id) on delete cascade,
   requester_name text not null default '',
-  requester_email text not null default '',
   requester_year_label text not null default '',
+  requester_email text not null default '',
+  intro_note text check (intro_note is null or char_length(intro_note) <= 250),
+  status text not null default 'pending' check (status in ('pending', 'accepted', 'declined')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (ride_id, requester_id)
+);
+
+create table if not exists public.ride_messages (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.ride_requests(id) on delete cascade,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  message text not null check (char_length(btrim(message)) between 1 and 500),
   created_at timestamptz not null default now()
 );
 
-do $$
-begin
-  if exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public' and table_name = 'contact_reveal_logs' and column_name = 'viewer_id'
-  ) then
-    alter table public.contact_reveal_logs rename column viewer_id to requester_user_id;
-  end if;
-
-  if exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public' and table_name = 'contact_reveal_logs' and column_name = 'revealed_at'
-  ) then
-    alter table public.contact_reveal_logs rename column revealed_at to created_at;
-  end if;
-end;
-$$;
-
-alter table public.contact_reveal_logs
-  add column if not exists requester_name text not null default '',
-  add column if not exists requester_email text not null default '',
-  add column if not exists requester_year_label text not null default '';
-
-create table if not exists public.profiles (
-  user_id uuid primary key references auth.users(id) on delete cascade,
-  display_name text not null check (char_length(btrim(display_name)) between 2 and 50),
-  email text not null,
-  gender text not null check (gender in ('male', 'female')),
-  program_code text not null check (program_code in ('f', 'h', 'p', 'other')),
-  admission_year integer not null check (admission_year between 2000 and 2100),
-  created_at timestamptz not null default now()
+create table if not exists public.ride_reports (
+  id uuid primary key default gen_random_uuid(),
+  ride_id uuid not null references public.rides(id) on delete cascade,
+  reporter_id uuid not null references auth.users(id) on delete cascade,
+  reason text check (reason is null or char_length(reason) <= 200),
+  created_at timestamptz not null default now(),
+  unique (ride_id, reporter_id)
 );
 
--- 3. Indexes & Active Route Duplicate Prevention (23505)
+-- Locked webhook config table (ZERO policies: accessible only to SECURITY DEFINER triggers)
+create table if not exists public.private_email_config (
+  key text primary key,
+  value text not null
+);
+
+-- 4. Indexes & Active Route Uniqueness
 create index if not exists idx_rides_search
   on public.rides (status, origin, destination, departure_time);
 
 create index if not exists idx_rides_open_departure
   on public.rides (departure_time)
-  where status = 'open';
+  where status = 'open' and is_hidden = false;
 
 create index if not exists idx_rides_user_departure
   on public.rides (user_id, departure_time desc);
@@ -117,50 +127,25 @@ create unique index if not exists idx_rides_unique_active_route_day
   )
   where status = 'open';
 
-create index if not exists idx_ride_contacts_user_id
-  on public.ride_contacts (user_id);
+create index if not exists idx_ride_requests_ride_status
+  on public.ride_requests (ride_id, status, created_at desc);
 
-drop index if exists idx_contact_reveal_logs_viewer_time;
-drop index if exists idx_contact_reveal_logs_viewer_ride;
+create index if not exists idx_ride_requests_requester_time
+  on public.ride_requests (requester_id, created_at desc);
 
-create index if not exists idx_contact_reveal_logs_requester_time
-  on public.contact_reveal_logs (requester_user_id, created_at desc);
+create index if not exists idx_ride_messages_request_time
+  on public.ride_messages (request_id, created_at asc);
 
-create index if not exists idx_contact_reveal_logs_requester_ride
-  on public.contact_reveal_logs (requester_user_id, ride_id);
+create index if not exists idx_ride_messages_sender_id
+  on public.ride_messages (sender_id);
 
-create index if not exists idx_contact_reveal_logs_ride_created
-  on public.contact_reveal_logs (ride_id, created_at desc);
+create index if not exists idx_ride_reports_ride_id
+  on public.ride_reports (ride_id);
 
--- 4. Gender Lock Trigger on public.profiles
-create or replace function public.prevent_profile_identity_tampering()
-returns trigger
-language plpgsql
-set search_path = ''
-as $$
-begin
-  if new.gender is distinct from old.gender then
-    raise exception 'Gender is locked after profile creation and cannot be changed.'
-      using errcode = '42501';
-  end if;
+create index if not exists idx_ride_reports_reporter_id
+  on public.ride_reports (reporter_id);
 
-  if new.user_id is distinct from old.user_id
-     or lower(new.email) is distinct from lower(old.email) then
-    raise exception 'Profile identity fields cannot be modified.'
-      using errcode = '42501';
-  end if;
-
-  return new;
-end;
-$$;
-
-drop trigger if exists trg_profiles_lock_identity on public.profiles;
-create trigger trg_profiles_lock_identity
-  before update on public.profiles
-  for each row
-  execute function public.prevent_profile_identity_tampering();
-
--- 5. Campus Session Helper & Auth Hook (Strict @hyderabad.bits-pilani.ac.in)
+-- 5. Campus Verification Helper & Auth Hook (Strict @hyderabad.bits-pilani.ac.in)
 create or replace function public.is_campus_student()
 returns boolean
 language sql
@@ -268,36 +253,390 @@ grant execute on function public.compute_academic_year_rank(text, integer) to au
 revoke all on function public.compute_academic_year_label(text, integer) from public, anon;
 grant execute on function public.compute_academic_year_label(text, integer) to authenticated;
 
--- 7. Zero-Trust Table Privileges & RLS Policies
-alter table public.rides enable row level security;
-alter table public.ride_contacts enable row level security;
-alter table public.contact_reveal_logs enable row level security;
+-- 7. Triggers: Gender Lock, Request Rate-Limit & Metadata, Report Auto-Hide, pg_net Emails
+create or replace function public.prevent_profile_identity_tampering()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.gender is distinct from old.gender then
+    raise exception 'Gender is locked after profile creation and cannot be changed.'
+      using errcode = '42501';
+  end if;
+
+  if new.user_id is distinct from old.user_id
+     or lower(new.email) is distinct from lower(old.email) then
+    raise exception 'Profile identity fields cannot be modified.'
+      using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_profiles_lock_identity on public.profiles;
+create trigger trg_profiles_lock_identity
+  before update on public.profiles
+  for each row
+  execute function public.prevent_profile_identity_tampering();
+revoke all on function public.prevent_profile_identity_tampering() from public, anon, authenticated;
+
+-- Enforce 5 requests/24h anti-spam limit, gender eligibility, and populate verified requester fields
+create or replace function public.enforce_ride_request_rules()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_profile record;
+  v_ride record;
+  v_daily_count integer;
+begin
+  select display_name, email, gender, program_code, admission_year
+  into v_profile
+  from public.profiles
+  where user_id = new.requester_id;
+
+  if not found then
+    raise exception 'Please complete your student profile before requesting to join a ride.'
+      using errcode = 'P0001';
+  end if;
+
+  select user_id, status, is_hidden, departure_time, gender_pref
+  into v_ride
+  from public.rides
+  where id = new.ride_id;
+
+  if not found then
+    raise exception 'Ride not found.'
+      using errcode = 'P0002';
+  end if;
+
+  if v_ride.user_id = new.requester_id then
+    raise exception 'You cannot request to join your own ride.'
+      using errcode = 'P0001';
+  end if;
+
+  if v_ride.status <> 'open' or v_ride.is_hidden or v_ride.departure_time + interval '2 hours' <= now() then
+    raise exception 'This ride is no longer accepting requests.'
+      using errcode = 'P0001';
+  end if;
+
+  if v_ride.gender_pref = 'Female Only' and v_profile.gender <> 'female' then
+    raise exception 'This ride is restricted to Female students.'
+      using errcode = '42501';
+  end if;
+
+  if v_ride.gender_pref = 'Male Only' and v_profile.gender <> 'male' then
+    raise exception 'This ride is restricted to Male students.'
+      using errcode = '42501';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext(new.requester_id::text));
+
+  select count(*)
+  into v_daily_count
+  from public.ride_requests
+  where requester_id = new.requester_id
+    and created_at > now() - interval '24 hours';
+
+  if v_daily_count >= 5 then
+    raise exception 'Daily ride request limit (5/day) reached to prevent spam. Please try again tomorrow.'
+      using errcode = 'P0001';
+  end if;
+
+  new.status := 'pending';
+  new.requester_name := v_profile.display_name;
+  new.requester_email := v_profile.email;
+  new.requester_year_label := public.compute_academic_year_label(
+    v_profile.program_code,
+    v_profile.admission_year
+  );
+  new.intro_note := nullif(btrim(coalesce(new.intro_note, '')), '');
+  new.created_at := now();
+  new.updated_at := now();
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_ride_requests_before_insert on public.ride_requests;
+create trigger trg_ride_requests_before_insert
+  before insert on public.ride_requests
+  for each row
+  execute function public.enforce_ride_request_rules();
+revoke all on function public.enforce_ride_request_rules() from public, anon, authenticated;
+
+create or replace function public.enforce_ride_request_update()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.id is distinct from old.id
+     or new.ride_id is distinct from old.ride_id
+     or new.requester_id is distinct from old.requester_id
+     or new.requester_name is distinct from old.requester_name
+     or new.requester_email is distinct from old.requester_email
+     or new.requester_year_label is distinct from old.requester_year_label
+     or new.intro_note is distinct from old.intro_note
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Only request status can be updated.'
+      using errcode = '42501';
+  end if;
+
+  if new.status not in ('accepted', 'declined') then
+    raise exception 'Status must be accepted or declined.'
+      using errcode = '22023';
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_ride_requests_before_update on public.ride_requests;
+create trigger trg_ride_requests_before_update
+  before update on public.ride_requests
+  for each row
+  execute function public.enforce_ride_request_update();
+revoke all on function public.enforce_ride_request_update() from public, anon, authenticated;
+
+-- Auto-hide rides once 2 unique students report them
+create or replace function public.handle_ride_report_threshold()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_report_count integer;
+begin
+  select count(distinct reporter_id)
+  into v_report_count
+  from public.ride_reports
+  where ride_id = new.ride_id;
+
+  if v_report_count >= 2 then
+    update public.rides
+    set is_hidden = true
+    where id = new.ride_id;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_ride_reports_auto_hide on public.ride_reports;
+create trigger trg_ride_reports_auto_hide
+  after insert on public.ride_reports
+  for each row
+  execute function public.handle_ride_report_threshold();
+revoke all on function public.handle_ride_report_threshold() from public, anon, authenticated;
+
+-- Automatic Email Notifications via pg_net (Zero secrets in frontend)
+create or replace function public.notify_new_ride_request()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_url text;
+  v_secret text;
+  v_ride record;
+  v_poster_email text;
+  v_date_str text;
+  v_time_str text;
+  v_subject text;
+  v_body text;
+begin
+  select value into v_url from public.private_email_config where key = 'apps_script_url';
+  select value into v_secret from public.private_email_config where key = 'apps_script_secret';
+
+  if coalesce(v_url, '') = '' or v_url like '%YOUR_%' or v_url = 'PASTE_URL_HERE' then
+    return new;
+  end if;
+
+  select r.user_id, r.display_name, r.origin, r.destination, r.departure_time
+  into v_ride
+  from public.rides r
+  where r.id = new.ride_id;
+
+  select email into v_poster_email
+  from auth.users
+  where id = v_ride.user_id;
+
+  if coalesce(v_poster_email, '') = '' then
+    return new;
+  end if;
+
+  v_date_str := to_char(v_ride.departure_time at time zone 'Asia/Kolkata', 'Dy, DD Mon YYYY');
+  v_time_str := to_char(v_ride.departure_time at time zone 'Asia/Kolkata', 'FMHH12:MI AM') || ' IST';
+
+  v_subject := format(
+    '[BPHC Cab Pool] %s wants to join your %s → %s cab',
+    new.requester_name,
+    v_ride.origin,
+    v_ride.destination
+  );
+
+  v_body := format(
+    E'Hi %s,\n\n%s (%s, %s) requested to join your ride from %s to %s on %s at %s.\n\nIf you are interested, open BPHC Cab Pool to accept and share your phone number in the private chat. If not, you can decline the request.',
+    v_ride.display_name,
+    new.requester_name,
+    new.requester_year_label,
+    new.requester_email,
+    v_ride.origin,
+    v_ride.destination,
+    v_date_str,
+    v_time_str
+  );
+
+  perform net.http_post(
+    url := v_url,
+    headers := '{"Content-Type":"application/json"}'::jsonb,
+    body := jsonb_build_object(
+      'secret', coalesce(v_secret, ''),
+      'to', v_poster_email,
+      'subject', v_subject,
+      'body', v_body
+    )
+  );
+
+  return new;
+exception
+  when others then
+    raise warning 'notify_new_ride_request failed: %', sqlerrm;
+    return new;
+end;
+$$;
+
+drop trigger if exists trg_notify_new_ride_request on public.ride_requests;
+create trigger trg_notify_new_ride_request
+  after insert on public.ride_requests
+  for each row
+  execute function public.notify_new_ride_request();
+revoke all on function public.notify_new_ride_request() from public, anon, authenticated;
+
+create or replace function public.notify_request_accepted()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_url text;
+  v_secret text;
+  v_ride record;
+  v_requester_email text;
+  v_date_str text;
+  v_time_str text;
+  v_subject text;
+  v_body text;
+begin
+  select value into v_url from public.private_email_config where key = 'apps_script_url';
+  select value into v_secret from public.private_email_config where key = 'apps_script_secret';
+
+  if coalesce(v_url, '') = '' or v_url like '%YOUR_%' or v_url = 'PASTE_URL_HERE' then
+    return new;
+  end if;
+
+  select r.display_name, r.origin, r.destination, r.departure_time
+  into v_ride
+  from public.rides r
+  where r.id = new.ride_id;
+
+  select email into v_requester_email
+  from auth.users
+  where id = new.requester_id;
+
+  if coalesce(v_requester_email, '') = '' then
+    return new;
+  end if;
+
+  v_date_str := to_char(v_ride.departure_time at time zone 'Asia/Kolkata', 'Dy, DD Mon YYYY');
+  v_time_str := to_char(v_ride.departure_time at time zone 'Asia/Kolkata', 'FMHH12:MI AM') || ' IST';
+
+  v_subject := format(
+    '[BPHC Cab Pool] Accepted! %s accepted your ride request',
+    v_ride.display_name
+  );
+
+  v_body := format(
+    E'Hi %s,\n\nGood news! %s accepted your request for the %s → %s ride on %s at %s.\n\nOpen BPHC Cab Pool right now to open your private chat and view their message / phone number.',
+    new.requester_name,
+    v_ride.display_name,
+    v_ride.origin,
+    v_ride.destination,
+    v_date_str,
+    v_time_str
+  );
+
+  perform net.http_post(
+    url := v_url,
+    headers := '{"Content-Type":"application/json"}'::jsonb,
+    body := jsonb_build_object(
+      'secret', coalesce(v_secret, ''),
+      'to', v_requester_email,
+      'subject', v_subject,
+      'body', v_body
+    )
+  );
+
+  return new;
+exception
+  when others then
+    raise warning 'notify_request_accepted failed: %', sqlerrm;
+    return new;
+end;
+$$;
+
+drop trigger if exists trg_notify_request_accepted on public.ride_requests;
+create trigger trg_notify_request_accepted
+  after update on public.ride_requests
+  for each row
+  when (old.status = 'pending' and new.status = 'accepted')
+  execute function public.notify_request_accepted();
+revoke all on function public.notify_request_accepted() from public, anon, authenticated;
+
+-- 8. Row Level Security & Zero-Trust Grants (Every public table has RLS enabled)
 alter table public.profiles enable row level security;
-
-revoke all on table public.rides from anon, public, authenticated;
-grant select, update, delete on table public.rides to authenticated;
-
-revoke all on table public.ride_contacts from anon, public, authenticated;
-
-revoke all on table public.contact_reveal_logs from anon, public, authenticated;
-grant select on table public.contact_reveal_logs to authenticated;
+alter table public.rides enable row level security;
+alter table public.ride_requests enable row level security;
+alter table public.ride_messages enable row level security;
+alter table public.ride_reports enable row level security;
+alter table public.private_email_config enable row level security;
 
 revoke all on table public.profiles from anon, public, authenticated;
 grant select, insert, update on table public.profiles to authenticated;
 
--- Profiles RLS (users only read/write their own profile; gender locked via trigger)
+revoke all on table public.rides from anon, public, authenticated;
+grant select, update, delete on table public.rides to authenticated;
+
+revoke all on table public.ride_requests from anon, public, authenticated;
+grant select, insert, update, delete on table public.ride_requests to authenticated;
+
+revoke all on table public.ride_messages from anon, public, authenticated;
+grant select, insert on table public.ride_messages to authenticated;
+
+revoke all on table public.ride_reports from anon, public, authenticated;
+grant select, insert on table public.ride_reports to authenticated;
+
+-- Zero grants & zero policies on private_email_config (locked completely)
+revoke all on table public.private_email_config from anon, public, authenticated;
+
+-- Profiles RLS
 drop policy if exists "Users can view their own profile" on public.profiles;
 create policy "Users can view their own profile"
-  on public.profiles
-  for select
-  to authenticated
+  on public.profiles for select to authenticated
   using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can insert their own profile" on public.profiles;
 create policy "Users can insert their own profile"
-  on public.profiles
-  for insert
-  to authenticated
+  on public.profiles for insert to authenticated
   with check (
     (select public.is_campus_student())
     and (select auth.uid()) = user_id
@@ -306,36 +645,37 @@ create policy "Users can insert their own profile"
 
 drop policy if exists "Users can update their own profile" on public.profiles;
 create policy "Users can update their own profile"
-  on public.profiles
-  for update
-  to authenticated
+  on public.profiles for update to authenticated
   using ((select public.is_campus_student()) and (select auth.uid()) = user_id)
   with check ((select public.is_campus_student()) and (select auth.uid()) = user_id);
 
--- Rides RLS (strict gender preference enforcement)
+-- Rides RLS
 drop policy if exists "Campus students can view rides" on public.rides;
 drop policy if exists "Campus students can view gender-eligible rides" on public.rides;
 create policy "Campus students can view gender-eligible rides"
-  on public.rides
-  for select
-  to authenticated
+  on public.rides for select to authenticated
   using (
     (select public.is_campus_student())
     and (
       (select auth.uid()) = user_id
-      or gender_pref = 'Any'
       or (
-        gender_pref = 'Female Only'
-        and exists (
-          select 1 from public.profiles p
-          where p.user_id = (select auth.uid()) and p.gender = 'female'
-        )
-      )
-      or (
-        gender_pref = 'Male Only'
-        and exists (
-          select 1 from public.profiles p
-          where p.user_id = (select auth.uid()) and p.gender = 'male'
+        is_hidden = false
+        and (
+          gender_pref = 'Any'
+          or (
+            gender_pref = 'Female Only'
+            and exists (
+              select 1 from public.profiles p
+              where p.user_id = (select auth.uid()) and p.gender = 'female'
+            )
+          )
+          or (
+            gender_pref = 'Male Only'
+            and exists (
+              select 1 from public.profiles p
+              where p.user_id = (select auth.uid()) and p.gender = 'male'
+            )
+          )
         )
       )
     )
@@ -343,47 +683,147 @@ create policy "Campus students can view gender-eligible rides"
 
 drop policy if exists "Owners can update their rides" on public.rides;
 create policy "Owners can update their rides"
-  on public.rides
-  for update
-  to authenticated
+  on public.rides for update to authenticated
   using ((select public.is_campus_student()) and (select auth.uid()) = user_id)
   with check ((select public.is_campus_student()) and (select auth.uid()) = user_id);
 
 drop policy if exists "Owners can delete their rides" on public.rides;
 create policy "Owners can delete their rides"
-  on public.rides
-  for delete
-  to authenticated
+  on public.rides for delete to authenticated
   using ((select public.is_campus_student()) and (select auth.uid()) = user_id);
 
--- Ride Contacts RLS (deny-all; accessed exclusively via SECURITY DEFINER RPCs)
-drop policy if exists "No direct access to ride contacts" on public.ride_contacts;
-create policy "No direct access to ride contacts"
-  on public.ride_contacts
-  for all
-  to authenticated, anon
-  using (false)
-  with check (false);
+-- Ride Requests RLS
+drop policy if exists "Requester or poster can view requests" on public.ride_requests;
+create policy "Requester or poster can view requests"
+  on public.ride_requests for select to authenticated
+  using (
+    (select public.is_campus_student())
+    and (
+      (select auth.uid()) = requester_id
+      or exists (
+        select 1 from public.rides r
+        where r.id = ride_id and r.user_id = (select auth.uid())
+      )
+    )
+  );
 
--- Contact Reveal Logs RLS (owners can inspect who reached out on their own rides)
-drop policy if exists "No direct access to reveal logs" on public.contact_reveal_logs;
-drop policy if exists "Owners can view contact logs for their rides" on public.contact_reveal_logs;
-create policy "Owners can view contact logs for their rides"
-  on public.contact_reveal_logs
-  for select
-  to authenticated
+drop policy if exists "Students can request to join eligible rides" on public.ride_requests;
+create policy "Students can request to join eligible rides"
+  on public.ride_requests for insert to authenticated
+  with check (
+    (select public.is_campus_student())
+    and (select auth.uid()) = requester_id
+    and exists (
+      select 1 from public.rides r
+      where r.id = ride_id
+        and r.user_id <> (select auth.uid())
+        and r.status = 'open'
+        and r.is_hidden = false
+        and r.departure_time + interval '2 hours' > now()
+    )
+  );
+
+drop policy if exists "Ride posters can accept or decline requests" on public.ride_requests;
+create policy "Ride posters can accept or decline requests"
+  on public.ride_requests for update to authenticated
+  using (
+    (select public.is_campus_student())
+    and exists (
+      select 1 from public.rides r
+      where r.id = ride_id and r.user_id = (select auth.uid())
+    )
+  )
+  with check (
+    (select public.is_campus_student())
+    and status in ('accepted', 'declined')
+    and exists (
+      select 1 from public.rides r
+      where r.id = ride_id and r.user_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "Requesters can withdraw pending requests" on public.ride_requests;
+create policy "Requesters can withdraw pending requests"
+  on public.ride_requests for delete to authenticated
+  using (
+    (select public.is_campus_student())
+    and (select auth.uid()) = requester_id
+    and status = 'pending'
+  );
+
+-- Ride Messages RLS (ONLY poster and accepted requester when status = 'accepted')
+drop policy if exists "Accepted chat participants can read messages" on public.ride_messages;
+create policy "Accepted chat participants can read messages"
+  on public.ride_messages for select to authenticated
   using (
     (select public.is_campus_student())
     and exists (
       select 1
-      from public.rides r
-      where r.id = ride_id
-        and r.user_id = (select auth.uid())
+      from public.ride_requests req
+      join public.rides r on r.id = req.ride_id
+      where req.id = request_id
+        and req.status = 'accepted'
+        and (
+          (select auth.uid()) = req.requester_id
+          or (select auth.uid()) = r.user_id
+        )
     )
   );
 
--- 8. Hardened RPCs
-create or replace function public.create_ride_with_contact(
+drop policy if exists "Accepted chat participants can send messages" on public.ride_messages;
+create policy "Accepted chat participants can send messages"
+  on public.ride_messages for insert to authenticated
+  with check (
+    (select public.is_campus_student())
+    and (select auth.uid()) = sender_id
+    and exists (
+      select 1
+      from public.ride_requests req
+      join public.rides r on r.id = req.ride_id
+      where req.id = request_id
+        and req.status = 'accepted'
+        and r.departure_time + interval '2 hours' > now()
+        and (
+          (select auth.uid()) = req.requester_id
+          or (select auth.uid()) = r.user_id
+        )
+    )
+  );
+
+-- Ride Reports RLS
+drop policy if exists "Reporters can view their own reports" on public.ride_reports;
+create policy "Reporters can view their own reports"
+  on public.ride_reports for select to authenticated
+  using ((select public.is_campus_student()) and (select auth.uid()) = reporter_id);
+
+drop policy if exists "Students can report other users rides" on public.ride_reports;
+create policy "Students can report other users rides"
+  on public.ride_reports for insert to authenticated
+  with check (
+    (select public.is_campus_student())
+    and (select auth.uid()) = reporter_id
+    and exists (
+      select 1 from public.rides r
+      where r.id = ride_id and r.user_id <> (select auth.uid())
+    )
+  );
+
+-- Enable Supabase Realtime on ride_messages
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'ride_messages'
+  ) then
+    alter publication supabase_realtime add table public.ride_messages;
+  end if;
+end;
+$$;
+
+-- 9. Hardened RPCs (Zero Phone Numbers)
+create or replace function public.create_ride(
   p_display_name text,
   p_origin text,
   p_destination text,
@@ -391,8 +831,7 @@ create or replace function public.create_ride_with_contact(
   p_flexibility_mins smallint,
   p_seats_available smallint,
   p_gender_pref text,
-  p_notes text,
-  p_whatsapp_number text
+  p_notes text
 )
 returns uuid
 language plpgsql
@@ -409,12 +848,11 @@ declare
   v_destination text;
   v_gender_pref text;
   v_notes text;
-  v_whatsapp text;
 begin
   v_user_id := auth.uid();
 
   if v_user_id is null or not public.is_campus_student() then
-    raise exception 'Unauthorized: Verified campus session required.'
+    raise exception 'Unauthorized: Only @hyderabad.bits-pilani.ac.in students can post rides.'
       using errcode = '42501';
   end if;
 
@@ -438,7 +876,6 @@ begin
   v_destination := btrim(coalesce(p_destination, ''));
   v_gender_pref := coalesce(nullif(btrim(coalesce(p_gender_pref, '')), ''), 'Any');
   v_notes := nullif(btrim(coalesce(p_notes, '')), '');
-  v_whatsapp := btrim(coalesce(p_whatsapp_number, ''));
 
   if v_profile.gender = 'male' and v_gender_pref = 'Female Only' then
     raise exception 'Male profiles cannot post Female Only rides.'
@@ -475,6 +912,7 @@ begin
     gender_pref,
     notes,
     status,
+    is_hidden,
     poster_program_code,
     poster_admission_year
   )
@@ -489,167 +927,23 @@ begin
     v_gender_pref,
     v_notes,
     'open',
+    false,
     v_profile.program_code,
     v_profile.admission_year
   )
   returning id into v_ride_id;
 
-  insert into public.ride_contacts (
-    ride_id,
-    user_id,
-    whatsapp_number
-  )
-  values (
-    v_ride_id,
-    v_user_id,
-    v_whatsapp
-  );
-
   return v_ride_id;
 end;
 $$;
 
-revoke all on function public.create_ride_with_contact(
-  text, text, text, timestamptz, smallint, smallint, text, text, text
+revoke all on function public.create_ride(
+  text, text, text, timestamptz, smallint, smallint, text, text
 ) from public, anon;
 
-grant execute on function public.create_ride_with_contact(
-  text, text, text, timestamptz, smallint, smallint, text, text, text
+grant execute on function public.create_ride(
+  text, text, text, timestamptz, smallint, smallint, text, text
 ) to authenticated;
-
-drop function if exists public.reveal_ride_contact(uuid);
-
-create or replace function public.request_ride_contact(p_ride_id uuid)
-returns jsonb
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_user_id uuid;
-  v_requester record;
-  v_ride record;
-  v_requester_year_label text;
-  v_already_contacted boolean;
-  v_daily_count integer;
-begin
-  v_user_id := auth.uid();
-
-  if v_user_id is null or not public.is_campus_student() then
-    raise exception 'Unauthorized: Verified campus session required.'
-      using errcode = '42501';
-  end if;
-
-  if p_ride_id is null then
-    raise exception 'Ride ID is required.'
-      using errcode = '22023';
-  end if;
-
-  select display_name, email, gender, program_code, admission_year
-  into v_requester
-  from public.profiles
-  where user_id = v_user_id;
-
-  if not found then
-    raise exception 'Please complete your student profile first.'
-      using errcode = 'P0001';
-  end if;
-
-  select
-    r.user_id,
-    r.display_name as poster_name,
-    r.origin,
-    r.destination,
-    r.departure_time,
-    r.gender_pref,
-    r.status,
-    rc.whatsapp_number
-  into v_ride
-  from public.rides r
-  join public.ride_contacts rc on rc.ride_id = r.id
-  where r.id = p_ride_id;
-
-  if not found then
-    raise exception 'Ride not found.'
-      using errcode = 'P0002';
-  end if;
-
-  if (v_ride.user_id <> v_user_id and v_ride.status <> 'open')
-     or v_ride.departure_time + interval '2 hours' <= now() then
-    raise exception 'This ride is already marked full or has expired.'
-      using errcode = 'P0001';
-  end if;
-
-  if v_ride.gender_pref = 'Female Only' and v_requester.gender <> 'female' then
-    raise exception 'This ride is restricted to Female students.'
-      using errcode = '42501';
-  end if;
-
-  if v_ride.gender_pref = 'Male Only' and v_requester.gender <> 'male' then
-    raise exception 'This ride is restricted to Male students.'
-      using errcode = '42501';
-  end if;
-
-  v_requester_year_label := public.compute_academic_year_label(
-    v_requester.program_code,
-    v_requester.admission_year
-  );
-
-  if v_ride.user_id <> v_user_id then
-    perform pg_advisory_xact_lock(hashtext(v_user_id::text));
-
-    select exists (
-      select 1
-      from public.contact_reveal_logs
-      where requester_user_id = v_user_id
-        and ride_id = p_ride_id
-        and created_at > now() - interval '24 hours'
-    )
-    into v_already_contacted;
-
-    if not v_already_contacted then
-      select count(distinct ride_id)
-      into v_daily_count
-      from public.contact_reveal_logs
-      where requester_user_id = v_user_id
-        and created_at > now() - interval '24 hours';
-
-      if v_daily_count >= 5 then
-        raise exception 'Daily WhatsApp contact limit (5 rides/day) reached to protect student privacy. Please try again tomorrow.'
-          using errcode = 'P0001';
-      end if;
-
-      insert into public.contact_reveal_logs (
-        ride_id,
-        requester_user_id,
-        requester_name,
-        requester_email,
-        requester_year_label
-      )
-      values (
-        p_ride_id,
-        v_user_id,
-        v_requester.display_name,
-        v_requester.email,
-        v_requester_year_label
-      );
-    end if;
-  end if;
-
-  return jsonb_build_object(
-    'whatsapp_number', v_ride.whatsapp_number,
-    'poster_name', v_ride.poster_name,
-    'origin', v_ride.origin,
-    'destination', v_ride.destination,
-    'departure_time', v_ride.departure_time,
-    'requester_name', v_requester.display_name,
-    'requester_year_label', v_requester_year_label
-  );
-end;
-$$;
-
-revoke all on function public.request_ride_contact(uuid) from public, anon;
-grant execute on function public.request_ride_contact(uuid) to authenticated;
 
 create or replace function public.search_rides(
   p_origin text default null,
@@ -721,6 +1015,7 @@ begin
       public.compute_academic_year_label(r.poster_program_code, r.poster_admission_year) as yr_label
     from public.rides r
     where r.status = 'open'
+      and r.is_hidden = false
       and r.departure_time > v_min_effective
       and (p_max_time is null or r.departure_time <= p_max_time)
       and (nullif(btrim(coalesce(p_origin, '')), '') is null or r.origin ilike '%' || btrim(p_origin) || '%')
@@ -779,7 +1074,7 @@ grant execute on function public.search_rides(
   text, text, timestamptz, timestamptz, text, text, text, integer, integer
 ) to authenticated;
 
--- 9. Automated Cleanup & pg_cron Jobs
+-- 10. Automated Expiration & pg_cron Cleanup Jobs
 create or replace function public.purge_expired_rides()
 returns void
 language plpgsql
@@ -787,11 +1082,9 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Cascades to public.ride_requests, public.ride_messages, and public.ride_reports
   delete from public.rides
   where departure_time + interval '2 hours' < now();
-
-  delete from public.contact_reveal_logs
-  where created_at < now() - interval '30 days';
 end;
 $$;
 
@@ -826,3 +1119,11 @@ select cron.schedule(
   '0 4 * * 0',
   $$delete from cron.job_run_details where end_time < now() - interval '7 days';$$
 );
+
+-- ============================================================================
+-- 11. EMAIL WEBHOOK PLACEHOLDERS (Replace values in Supabase Table Editor or SQL)
+-- ============================================================================
+insert into public.private_email_config (key, value) values
+  ('apps_script_url', 'PASTE_URL_HERE'),
+  ('apps_script_secret', 'PASTE_SECRET_HERE')
+on conflict (key) do nothing;

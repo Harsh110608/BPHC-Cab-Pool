@@ -7,6 +7,7 @@ interface NavBarProps {
   onTabChange: (tab: AppTab) => void;
   studentName: string;
   yearLabel: string;
+  pendingInboxCount: number;
   onSignOut: () => void;
 }
 
@@ -21,6 +22,7 @@ export function NavBar({
   onTabChange,
   studentName,
   yearLabel,
+  pendingInboxCount,
   onSignOut,
 }: NavBarProps) {
   return (
@@ -51,6 +53,7 @@ export function NavBar({
           >
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
+              const showBadge = id === 'my-rides' && pendingInboxCount > 0;
               return (
                 <button
                   key={id}
@@ -64,7 +67,15 @@ export function NavBar({
                   }`}
                 >
                   <Icon className={`h-4 w-4 ${active ? 'text-teal-700' : ''}`} aria-hidden="true" />
-                  {label}
+                  <span>{label}</span>
+                  {showBadge && (
+                    <span
+                      aria-label={`${pendingInboxCount} pending requests`}
+                      className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold text-white"
+                    >
+                      {pendingInboxCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -88,19 +99,30 @@ export function NavBar({
         <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
           {NAV_ITEMS.map(({ id, shortLabel, icon: Icon }) => {
             const active = activeTab === id;
+            const showBadge = id === 'my-rides' && pendingInboxCount > 0;
             return (
               <button
                 key={id}
                 type="button"
                 onClick={() => onTabChange(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`min-h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-xs font-medium transition-all duration-200 cursor-pointer ${
+                className={`relative min-h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-xs font-medium transition-all duration-200 cursor-pointer ${
                   active
                     ? 'bg-teal-50 text-teal-800 font-semibold'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                <Icon className={`h-5 w-5 ${active ? 'text-teal-700' : ''}`} aria-hidden="true" />
+                <div className="relative">
+                  <Icon className={`h-5 w-5 ${active ? 'text-teal-700' : ''}`} aria-hidden="true" />
+                  {showBadge && (
+                    <span
+                      aria-label={`${pendingInboxCount} pending requests`}
+                      className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white"
+                    >
+                      {pendingInboxCount}
+                    </span>
+                  )}
+                </div>
                 <span>{shortLabel}</span>
               </button>
             );

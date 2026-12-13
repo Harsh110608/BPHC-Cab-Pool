@@ -1,5 +1,7 @@
 export const CAMPUS_EMAIL_DOMAIN = '@hyderabad.bits-pilani.ac.in';
 
+export const GITHUB_REPO_URL = 'https://github.com/Harsh110608/BPHC-Cab-Pool';
+
 export const PRESET_LOCATIONS = [
   'BPHC Campus (Main Gate)',
   'RGIA Airport (Shamshabad)',
@@ -41,25 +43,11 @@ export const TIME_WINDOW_OPTIONS = [
 ] as const;
 export type TimeWindowOption = (typeof TIME_WINDOW_OPTIONS)[number]['value'];
 
-export const YEAR_FILTER_OPTIONS = [
-  { value: 'all', label: 'All Years' },
-  { value: 'my_year', label: 'My Year Only' },
-  { value: '1', label: '1st Year' },
-  { value: '2', label: '2nd Year' },
-  { value: '3', label: '3rd Year' },
-  { value: '4', label: '4th Year' },
-  { value: '5', label: '5th Year' },
-  { value: 'pg_phd', label: 'PG / PhD' },
-] as const;
-export type YearFilterOption = (typeof YEAR_FILTER_OPTIONS)[number]['value'];
-
 export type SortModeOption = 'same_year' | 'soonest';
 
 export const PAGE_SIZE = 25;
 
 export const FILTERS_STORAGE_KEY = 'bphc_cab_pool_filters';
-export const WHATSAPP_STORAGE_KEY = 'bphc_cab_pool_whatsapp';
-export const WHATSAPP_REGEX = /^[6-9]\d{9}$/;
 
 export function formatCoTravelersLabel(count: number): string {
   if (count >= 4) return 'Looking for 4+ co-travelers';
