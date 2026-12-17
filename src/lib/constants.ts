@@ -1,7 +1,5 @@
 export const CAMPUS_EMAIL_DOMAIN = '@hyderabad.bits-pilani.ac.in';
 
-export const GITHUB_REPO_URL = 'https://github.com/Harsh110608/BPHC-Cab-Pool';
-
 export const PRESET_LOCATIONS = [
   'BPHC Campus (Main Gate)',
   'RGIA Airport (Shamshabad)',

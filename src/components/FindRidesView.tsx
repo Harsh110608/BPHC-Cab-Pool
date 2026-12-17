@@ -224,7 +224,6 @@ export function FindRidesView({
     setAppliedFilters({ ...appliedFilters, sortMode: nextSort });
   }
 
-  // Request-to-Join handlers
   function openRequestModal(ride: SearchRideRow) {
     setRequestTargetRide(ride);
     setIntroNote('');
@@ -296,7 +295,6 @@ export function FindRidesView({
     setWithdrawingId(null);
   }
 
-  // Report handlers
   function openReportModal(ride: SearchRideRow) {
     setReportTargetRide(ride);
     setReportReason('');
@@ -349,8 +347,8 @@ export function FindRidesView({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Find a Ride</h1>
-          <p className="text-xs text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-white">Find a Ride</h1>
+          <p className="text-xs text-slate-400">
             Showing verified open rides • IST (Asia/Kolkata)
           </p>
         </div>
@@ -359,7 +357,7 @@ export function FindRidesView({
           type="button"
           onClick={() => void fetchRides(appliedFilters, page)}
           disabled={loading}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/10 hover:text-white disabled:opacity-60 cursor-pointer"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span>Refresh</span>
@@ -370,17 +368,17 @@ export function FindRidesView({
         <form
           onSubmit={handleApplyFilters}
           aria-labelledby="filter-heading"
-          className="rounded-3xl border border-slate-200/80 bg-white/95 backdrop-blur-xs p-5 sm:p-6 shadow-sm space-y-4"
+          className="rounded-3xl border border-white/10 bg-slate-900/55 backdrop-blur-xl p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)] space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 id="filter-heading" className="text-sm font-semibold text-slate-800">
+            <h2 id="filter-heading" className="text-sm font-semibold text-slate-200">
               Search &amp; Filters
             </h2>
             {hasAnyActiveFilter && (
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-400 transition hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 Clear Filters
@@ -410,7 +408,7 @@ export function FindRidesView({
               type="button"
               onClick={handleSwapLocations}
               aria-label="Swap origin and destination"
-              className="min-h-12 w-full sm:w-12 inline-flex items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-teal-700 shadow-2xs transition hover:bg-teal-50 hover:border-teal-200 cursor-pointer"
+              className="min-h-12 w-full sm:w-12 inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 text-cyan-300 shadow-sm transition hover:bg-cyan-500/15 hover:border-cyan-400/40 cursor-pointer"
             >
               <ArrowLeftRight
                 className={`h-4 w-4 transition-transform duration-300 ${
@@ -443,7 +441,7 @@ export function FindRidesView({
 
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div className="space-y-1.5">
-              <label htmlFor="filter-date" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="filter-date" className="block text-sm font-medium text-slate-200">
                 Date (IST)
               </label>
               <input
@@ -453,12 +451,12 @@ export function FindRidesView({
                 min={todayIst}
                 value={filters.date}
                 onChange={(e) => setFilters((prev) => ({ ...prev, date: e.target.value }))}
-                className="w-full min-h-12 rounded-xl border border-slate-300/90 bg-white px-3 py-2 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+                className="w-full min-h-12 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-2 text-white shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="filter-time" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="filter-time" className="block text-sm font-medium text-slate-200">
                 Target Time
               </label>
               <input
@@ -467,12 +465,12 @@ export function FindRidesView({
                 type="time"
                 value={filters.targetTime}
                 onChange={(e) => setFilters((prev) => ({ ...prev, targetTime: e.target.value }))}
-                className="w-full min-h-12 rounded-xl border border-slate-300/90 bg-white px-3 py-2 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+                className="w-full min-h-12 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-2 text-white shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="filter-window" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="filter-window" className="block text-sm font-medium text-slate-200">
                 Window
               </label>
               <select
@@ -485,10 +483,10 @@ export function FindRidesView({
                     timeWindow: e.target.value as TimeWindowOption,
                   }))
                 }
-                className="w-full min-h-12 rounded-xl border border-slate-300/90 bg-white px-3 py-2 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+                className="w-full min-h-12 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-2 text-white shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
               >
                 {TIME_WINDOW_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
+                  <option key={opt.value} value={opt.value} className="bg-slate-900 text-white">
                     {opt.label}
                   </option>
                 ))}
@@ -496,7 +494,7 @@ export function FindRidesView({
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="filter-gender" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="filter-gender" className="block text-sm font-medium text-slate-200">
                 Preference
               </label>
               <select
@@ -504,10 +502,14 @@ export function FindRidesView({
                 name="genderPref"
                 value={filters.genderPref}
                 onChange={(e) => setFilters((prev) => ({ ...prev, genderPref: e.target.value }))}
-                className="w-full min-h-12 rounded-xl border border-slate-300/90 bg-white px-3 py-2 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+                className="w-full min-h-12 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-2 text-white shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
               >
-                <option value="All">All Eligible</option>
-                <option value={exclusiveGenderOption}>{exclusiveGenderOption}</option>
+                <option value="All" className="bg-slate-900 text-white">
+                  All Eligible
+                </option>
+                <option value={exclusiveGenderOption} className="bg-slate-900 text-white">
+                  {exclusiveGenderOption}
+                </option>
               </select>
             </div>
           </div>
@@ -515,7 +517,7 @@ export function FindRidesView({
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               type="submit"
-              className="min-h-12 flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
+              className="min-h-12 flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4285F4] via-[#24C1E0] to-[#7C4DFF] px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition hover:brightness-110 active:scale-[0.99] cursor-pointer"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
               Search Rides
@@ -524,7 +526,7 @@ export function FindRidesView({
             <button
               type="button"
               onClick={handleClearFilters}
-              className="min-h-12 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+              className="min-h-12 inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-white/10 hover:text-white cursor-pointer"
             >
               Clear Filters
             </button>
@@ -534,7 +536,7 @@ export function FindRidesView({
 
       {/* Sort & Result Summary Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-        <span className="text-xs font-medium text-slate-500">
+        <span className="text-xs font-medium text-slate-400">
           {loading
             ? 'Searching rides...'
             : `Showing ${rides.length} of ${totalCount} open ${totalCount === 1 ? 'ride' : 'rides'}`}
@@ -543,7 +545,7 @@ export function FindRidesView({
         <div
           role="group"
           aria-label="Sort rides"
-          className="inline-flex items-center rounded-xl bg-white p-1 border border-slate-200/90 shadow-2xs"
+          className="inline-flex items-center rounded-xl bg-slate-900/70 p-1 border border-white/10 backdrop-blur-md"
         >
           {(
             [
@@ -560,8 +562,8 @@ export function FindRidesView({
                 onClick={() => handleSortChange(opt.value)}
                 className={`min-h-9 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   active
-                    ? 'bg-teal-700 text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-gradient-to-r from-[#4285F4] to-[#24C1E0] text-white shadow-sm'
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
                 {opt.label}
@@ -574,9 +576,9 @@ export function FindRidesView({
       {fetchError && (
         <div
           role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 flex items-start gap-2.5"
+          className="rounded-2xl border border-rose-500/35 bg-rose-950/55 px-4 py-3 text-sm text-rose-100 flex items-start gap-2.5"
         >
-          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <AlertCircle className="h-5 w-5 shrink-0 text-rose-300 mt-0.5" aria-hidden="true" />
           <span>{fetchError}</span>
         </div>
       )}
@@ -586,22 +588,22 @@ export function FindRidesView({
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-44 rounded-3xl border border-slate-200/80 bg-white/80 p-5 animate-pulse"
+              className="h-44 rounded-3xl border border-white/10 bg-slate-900/50 p-5 animate-pulse"
             />
           ))}
         </div>
       ) : rides.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-slate-300 bg-white/90 p-8 text-center">
-          <p className="text-base font-semibold text-slate-800">
+        <div className="rounded-3xl border border-dashed border-white/15 bg-slate-900/50 backdrop-blur-xl p-8 text-center">
+          <p className="text-base font-semibold text-white">
             No matching open rides right now
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-400">
             Post your own ride so batchmates heading the same way can send you a join request.
           </p>
           <button
             type="button"
             onClick={onPostRideClick}
-            className="mt-4 min-h-11 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
+            className="mt-4 min-h-11 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-[#4285F4] via-[#24C1E0] to-[#7C4DFF] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 hover:brightness-110 cursor-pointer"
           >
             Post a Ride
           </button>
@@ -623,31 +625,31 @@ export function FindRidesView({
               return (
                 <li
                   key={ride.id}
-                  className="rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-sm transition hover:shadow-md space-y-4"
+                  className="rounded-3xl border border-white/10 bg-slate-900/55 backdrop-blur-xl p-5 shadow-[0_16px_40px_rgba(0,0,0,0.4)] transition hover:border-cyan-400/30 space-y-4"
                 >
                   {/* Header: Poster + Year Badges + Report Flag */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-slate-900">
+                      <span className="text-sm font-bold text-white">
                         {ride.display_name}
                       </span>
-                      <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
+                      <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-slate-200 border border-white/10">
                         {posterYear.yearLabel}
                       </span>
                       {isSameYear && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-200">
-                          <Sparkles className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-400/30">
+                          <Sparkles className="h-3 w-3 text-emerald-300" aria-hidden="true" />
                           Same Year
                         </span>
                       )}
                     </div>
 
                     {isOwner ? (
-                      <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800 border border-teal-200/70">
+                      <span className="inline-flex items-center rounded-full bg-cyan-500/15 px-2.5 py-0.5 text-xs font-semibold text-cyan-200 border border-cyan-400/30">
                         Your ride
                       </span>
                     ) : isReported ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-[11px] font-semibold text-red-700 border border-red-200">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-rose-300 border border-rose-400/30">
                         <Flag className="h-3 w-3" aria-hidden="true" />
                         Reported
                       </span>
@@ -656,27 +658,27 @@ export function FindRidesView({
                         type="button"
                         onClick={() => openReportModal(ride)}
                         aria-label={`Report ride by ${ride.display_name}`}
-                        className="min-h-9 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-400 transition hover:bg-red-50 hover:text-red-600 cursor-pointer"
+                        className="min-h-9 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-400 transition hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer"
                       >
-                        <Flag className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />
+                        <Flag className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
                         <span>Report</span>
                       </button>
                     )}
                   </div>
 
                   {/* Route Timeline */}
-                  <div className="rounded-2xl bg-slate-50/90 border border-slate-200/60 p-3.5 space-y-2">
+                  <div className="rounded-2xl bg-slate-950/60 border border-white/10 p-3.5 space-y-2">
                     <div className="flex items-start gap-2.5">
                       <div className="flex flex-col items-center pt-1.5" aria-hidden="true">
-                        <span className="h-2.5 w-2.5 rounded-full bg-teal-600 ring-4 ring-teal-100" />
-                        <span className="w-0.5 h-4 bg-slate-300 my-0.5" />
-                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-100" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-cyan-400 ring-4 ring-cyan-400/20" />
+                        <span className="w-0.5 h-4 bg-white/15 my-0.5" />
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#4285F4] ring-4 ring-[#4285F4]/25" />
                       </div>
                       <div className="min-w-0 flex-1 space-y-1.5">
-                        <p className="text-sm font-bold text-slate-900 leading-snug break-words">
+                        <p className="text-sm font-bold text-white leading-snug break-words">
                           {ride.origin}
                         </p>
-                        <p className="text-sm font-bold text-slate-900 leading-snug break-words">
+                        <p className="text-sm font-bold text-white leading-snug break-words">
                           {ride.destination}
                         </p>
                       </div>
@@ -685,31 +687,31 @@ export function FindRidesView({
 
                   {/* Badges */}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-semibold text-slate-800">
-                      <Calendar className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-semibold text-slate-100 border border-white/10">
+                      <Calendar className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
                       {formatIstDateTime(ride.departure_time)}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
-                      <Clock className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 font-medium text-slate-300 border border-white/10">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                       {formatFlexibilityBadge(ride.flexibility_mins)}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 font-semibold text-teal-800 border border-teal-200/70">
-                      <Users className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1 font-semibold text-cyan-200 border border-cyan-400/25">
+                      <Users className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
                       {formatCoTravelersLabel(ride.seats_available)}
                     </span>
 
                     {ride.gender_pref !== 'Any' && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-900 border border-amber-200">
-                        <Shield className="h-3 w-3 text-amber-700" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-200 border border-amber-400/30">
+                        <Shield className="h-3 w-3 text-amber-300" aria-hidden="true" />
                         {ride.gender_pref}
                       </span>
                     )}
                   </div>
 
                   {ride.notes && (
-                    <p className="rounded-xl bg-slate-50 px-3.5 py-2 text-xs text-slate-700 break-words border border-slate-100">
+                    <p className="rounded-xl bg-white/5 px-3.5 py-2 text-xs text-slate-300 break-words border border-white/10">
                       {ride.notes}
                     </p>
                   )}
@@ -720,7 +722,7 @@ export function FindRidesView({
                       <button
                         type="button"
                         onClick={onManageMyRidesClick}
-                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10 cursor-pointer"
                       >
                         Manage in My Rides
                       </button>
@@ -730,7 +732,7 @@ export function FindRidesView({
                       <button
                         type="button"
                         onClick={() => openRequestModal(ride)}
-                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
+                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4285F4] via-[#24C1E0] to-[#7C4DFF] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:brightness-110 active:scale-[0.99] cursor-pointer"
                       >
                         <UserPlus className="h-4 w-4" aria-hidden="true" />
                         Request to Join
@@ -738,7 +740,7 @@ export function FindRidesView({
                     </div>
                   ) : existingReq.status === 'pending' ? (
                     <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                      <span className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-4 py-2 text-xs font-semibold text-amber-900">
+                      <span className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 px-4 py-2 text-xs font-semibold text-amber-200">
                         <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                         Request Pending
                       </span>
@@ -746,7 +748,7 @@ export function FindRidesView({
                         type="button"
                         disabled={withdrawingId === existingReq.id}
                         onClick={() => void handleWithdrawRequest(existingReq)}
-                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white disabled:opacity-60 cursor-pointer"
                       >
                         {withdrawingId === existingReq.id ? 'Withdrawing...' : 'Withdraw'}
                       </button>
@@ -766,7 +768,7 @@ export function FindRidesView({
                             departureTimeIso: ride.departure_time,
                           })
                         }
-                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] cursor-pointer"
+                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 px-5 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 active:scale-[0.99] cursor-pointer"
                       >
                         <MessageCircle className="h-4 w-4" aria-hidden="true" />
                         Accepted — Open Chat
@@ -774,7 +776,7 @@ export function FindRidesView({
                     </div>
                   ) : (
                     <div className="pt-1">
-                      <span className="min-h-10 inline-flex items-center rounded-xl bg-slate-100 border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-500">
+                      <span className="min-h-10 inline-flex items-center rounded-xl bg-white/5 border border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-400">
                         Declined
                       </span>
                     </div>
@@ -790,18 +792,18 @@ export function FindRidesView({
                 type="button"
                 disabled={page === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="min-h-11 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 Previous
               </button>
-              <span className="text-xs font-medium text-slate-600">
+              <span className="text-xs font-medium text-slate-400">
                 Page {page + 1} / {totalPages}
               </span>
               <button
                 type="button"
                 disabled={page + 1 >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="min-h-11 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 Next
               </button>
@@ -815,15 +817,15 @@ export function FindRidesView({
         ref={requestDialogRef}
         aria-labelledby="request-modal-title"
         onClose={closeRequestModal}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-white/15 bg-slate-900/95 backdrop-blur-2xl p-6 text-slate-100 shadow-[0_25px_80px_rgba(0,0,0,0.75)]"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h1 id="request-modal-title" className="text-lg font-bold text-slate-900">
+            <h1 id="request-modal-title" className="text-lg font-bold text-white">
               Request to Join Ride
             </h1>
             {requestTargetRide && (
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-400">
                 {requestTargetRide.origin} → {requestTargetRide.destination} •{' '}
                 {formatIstDateTime(requestTargetRide.departure_time)}
               </p>
@@ -833,7 +835,7 @@ export function FindRidesView({
             type="button"
             aria-label="Close modal"
             onClick={closeRequestModal}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -842,7 +844,7 @@ export function FindRidesView({
         {requestError && (
           <div
             role="alert"
-            className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800 flex items-start gap-2"
+            className="mt-4 rounded-xl border border-rose-500/35 bg-rose-950/60 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2"
           >
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{requestError}</span>
@@ -852,7 +854,7 @@ export function FindRidesView({
         <form onSubmit={(e) => void handleSendRequest(e)} className="mt-4 space-y-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor="req-intro-note" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="req-intro-note" className="block text-sm font-medium text-slate-200">
                 Intro Note (optional)
               </label>
               <span className="text-xs text-slate-400">{introNote.length}/250</span>
@@ -865,9 +867,9 @@ export function FindRidesView({
               value={introNote}
               onChange={(e) => setIntroNote(e.target.value)}
               placeholder="1 person, 1 suitcase, ready by 4:45 AM"
-              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+              className="w-full rounded-xl border border-white/15 bg-slate-950/75 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
             />
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-400">
               Your name, year, and BITS email will be shown to the ride poster so they can review and accept.
             </p>
           </div>
@@ -876,14 +878,14 @@ export function FindRidesView({
             <button
               type="button"
               onClick={closeRequestModal}
-              className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="min-h-11 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={sendingRequest}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105 disabled:opacity-60 cursor-pointer"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4285F4] to-[#24C1E0] px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 hover:brightness-110 disabled:opacity-60 cursor-pointer"
             >
               {sendingRequest ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -901,19 +903,19 @@ export function FindRidesView({
         ref={reportDialogRef}
         aria-labelledby="report-modal-title"
         onClose={closeReportModal}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-white/15 bg-slate-900/95 backdrop-blur-2xl p-6 text-slate-100 shadow-[0_25px_80px_rgba(0,0,0,0.75)]"
       >
-        <h1 id="report-modal-title" className="text-lg font-bold text-slate-900">
+        <h1 id="report-modal-title" className="text-lg font-bold text-white">
           Report this ride?
         </h1>
-        <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+        <p className="mt-1.5 text-xs text-slate-400 leading-relaxed">
           Flag suspicious, spam, or inappropriate rides. Rides reported by 2 different students are hidden automatically.
         </p>
 
         {reportError && (
           <div
             role="alert"
-            className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-800"
+            className="mt-3 rounded-xl border border-rose-500/35 bg-rose-950/60 px-3.5 py-2 text-xs text-rose-200"
           >
             {reportError}
           </div>
@@ -921,7 +923,7 @@ export function FindRidesView({
 
         <form onSubmit={(e) => void handleSubmitReport(e)} className="mt-4 space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="report-reason" className="block text-sm font-medium text-slate-700">
+            <label htmlFor="report-reason" className="block text-sm font-medium text-slate-200">
               Reason (optional)
             </label>
             <input
@@ -931,7 +933,7 @@ export function FindRidesView({
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
               placeholder="e.g., Duplicate spam or wrong route"
-              className="w-full min-h-11 rounded-xl border border-slate-300/90 bg-white px-3.5 py-2 text-sm text-slate-900"
+              className="w-full min-h-11 rounded-xl border border-white/15 bg-slate-950/75 px-3.5 py-2 text-sm text-white placeholder:text-slate-500"
             />
           </div>
 
@@ -940,14 +942,14 @@ export function FindRidesView({
               type="button"
               autoFocus
               onClick={closeReportModal}
-              className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="min-h-11 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submittingReport}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-60 cursor-pointer"
             >
               <Flag className="h-4 w-4" aria-hidden="true" />
               {submittingReport ? 'Reporting...' : 'Submit Report'}

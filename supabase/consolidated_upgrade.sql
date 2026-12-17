@@ -436,12 +436,12 @@ create trigger trg_ride_reports_auto_hide
   execute function public.handle_ride_report_threshold();
 revoke all on function public.handle_ride_report_threshold() from public, anon, authenticated;
 
--- Automatic Email Notifications via pg_net (Zero secrets in frontend)
+-- Automatic Email Notifications via pg_net -> Google Apps Script (Zero secrets in frontend)
 create or replace function public.notify_new_ride_request()
 returns trigger
 language plpgsql
 security definer
-set search_path = ''
+set search_path = public, net, extensions, pg_catalog
 as $$
 declare
   v_url text;
@@ -450,13 +450,14 @@ declare
   v_poster_email text;
   v_date_str text;
   v_time_str text;
+  v_note_block text;
   v_subject text;
   v_body text;
 begin
-  select value into v_url from public.private_email_config where key = 'apps_script_url';
-  select value into v_secret from public.private_email_config where key = 'apps_script_secret';
+  select btrim(value) into v_url from public.private_email_config where key = 'apps_script_url';
+  select btrim(value) into v_secret from public.private_email_config where key = 'apps_script_secret';
 
-  if coalesce(v_url, '') = '' or v_url like '%YOUR_%' or v_url = 'PASTE_URL_HERE' then
+  if coalesce(v_url, '') = '' or v_url = 'PASTE_URL_HERE' then
     return new;
   end if;
 
@@ -465,9 +466,17 @@ begin
   from public.rides r
   where r.id = new.ride_id;
 
-  select email into v_poster_email
-  from auth.users
-  where id = v_ride.user_id;
+  select coalesce(nullif(btrim(u.email), ''), nullif(btrim(p.email), ''))
+  into v_poster_email
+  from auth.users u
+  left join public.profiles p on p.user_id = u.id
+  where u.id = v_ride.user_id;
+
+  if coalesce(v_poster_email, '') = '' then
+    select nullif(btrim(p.email), '') into v_poster_email
+    from public.profiles p
+    where p.user_id = v_ride.user_id;
+  end if;
 
   if coalesce(v_poster_email, '') = '' then
     return new;
@@ -475,6 +484,11 @@ begin
 
   v_date_str := to_char(v_ride.departure_time at time zone 'Asia/Kolkata', 'Dy, DD Mon YYYY');
   v_time_str := to_char(v_ride.departure_time at time zone 'Asia/Kolkata', 'FMHH12:MI AM') || ' IST';
+  v_note_block := case
+    when nullif(btrim(coalesce(new.intro_note, '')), '') is not null
+      then format(E'\nIntro Note: "%s"\n', btrim(new.intro_note))
+    else ''
+  end;
 
   v_subject := format(
     '[BPHC Cab Pool] %s wants to join your %s → %s cab',
@@ -484,7 +498,7 @@ begin
   );
 
   v_body := format(
-    E'Hi %s,\n\n%s (%s, %s) requested to join your ride from %s to %s on %s at %s.\n\nIf you are interested, open BPHC Cab Pool to accept and share your phone number in the private chat. If not, you can decline the request.',
+    E'Hi %s,\n\n%s (%s, %s) requested to join your ride from %s to %s on %s at %s.%s\nIf you are interested, open BPHC Cab Pool to accept and share your phone number in the private chat. If not, you can decline the request.',
     v_ride.display_name,
     new.requester_name,
     new.requester_year_label,
@@ -492,18 +506,20 @@ begin
     v_ride.origin,
     v_ride.destination,
     v_date_str,
-    v_time_str
+    v_time_str,
+    v_note_block
   );
 
   perform net.http_post(
     url := v_url,
-    headers := '{"Content-Type":"application/json"}'::jsonb,
     body := jsonb_build_object(
       'secret', coalesce(v_secret, ''),
       'to', v_poster_email,
       'subject', v_subject,
       'body', v_body
-    )
+    ),
+    headers := jsonb_build_object('Content-Type', 'application/json'),
+    timeout_milliseconds := 10000
   );
 
   return new;
@@ -525,7 +541,7 @@ create or replace function public.notify_request_accepted()
 returns trigger
 language plpgsql
 security definer
-set search_path = ''
+set search_path = public, net, extensions, pg_catalog
 as $$
 declare
   v_url text;
@@ -537,10 +553,10 @@ declare
   v_subject text;
   v_body text;
 begin
-  select value into v_url from public.private_email_config where key = 'apps_script_url';
-  select value into v_secret from public.private_email_config where key = 'apps_script_secret';
+  select btrim(value) into v_url from public.private_email_config where key = 'apps_script_url';
+  select btrim(value) into v_secret from public.private_email_config where key = 'apps_script_secret';
 
-  if coalesce(v_url, '') = '' or v_url like '%YOUR_%' or v_url = 'PASTE_URL_HERE' then
+  if coalesce(v_url, '') = '' or v_url = 'PASTE_URL_HERE' then
     return new;
   end if;
 
@@ -549,9 +565,17 @@ begin
   from public.rides r
   where r.id = new.ride_id;
 
-  select email into v_requester_email
-  from auth.users
-  where id = new.requester_id;
+  select coalesce(nullif(btrim(u.email), ''), nullif(btrim(p.email), ''))
+  into v_requester_email
+  from auth.users u
+  left join public.profiles p on p.user_id = u.id
+  where u.id = new.requester_id;
+
+  if coalesce(v_requester_email, '') = '' then
+    select nullif(btrim(p.email), '') into v_requester_email
+    from public.profiles p
+    where p.user_id = new.requester_id;
+  end if;
 
   if coalesce(v_requester_email, '') = '' then
     return new;
@@ -577,13 +601,14 @@ begin
 
   perform net.http_post(
     url := v_url,
-    headers := '{"Content-Type":"application/json"}'::jsonb,
     body := jsonb_build_object(
       'secret', coalesce(v_secret, ''),
       'to', v_requester_email,
       'subject', v_subject,
       'body', v_body
-    )
+    ),
+    headers := jsonb_build_object('Content-Type', 'application/json'),
+    timeout_milliseconds := 10000
   );
 
   return new;
@@ -1127,3 +1152,8 @@ insert into public.private_email_config (key, value) values
   ('apps_script_url', 'PASTE_URL_HERE'),
   ('apps_script_secret', 'PASTE_SECRET_HERE')
 on conflict (key) do nothing;
+
+-- ============================================================================
+-- 12. DIAGNOSTIC QUERY (Run in SQL Editor after testing a request to verify pg_net)
+-- ============================================================================
+-- SELECT status_code, error_msg, left(content, 200) FROM net._http_response ORDER BY created DESC LIMIT 5;

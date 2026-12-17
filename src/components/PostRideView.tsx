@@ -2,33 +2,51 @@ import { useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeftRight,
+  Calendar,
   CalendarClock,
   CheckCircle2,
+  Clock,
   Loader2,
   MapPin,
+  MessageCircle,
   MessageSquareLock,
+  Send,
+  Shield,
   ShieldCheck,
+  Sparkles,
+  UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { useRideFilters } from '../context/FiltersContext';
+import { computeAcademicYearInfo } from '../lib/academicYear';
 import {
   CO_TRAVELER_PILLS,
   CUSTOM_LOCATION_OPTION,
   FLEXIBILITY_PILLS,
+  formatCoTravelersLabel,
+  formatFlexibilityBadge,
   getAllowedGenderPrefs,
   type CoTravelerCount,
   type FlexibilityMins,
   type GenderPref,
 } from '../lib/constants';
 import { supabase } from '../lib/supabase';
-import { getTodayIstDateString, istDateTimeToIso } from '../lib/time';
+import { formatIstDateTime, getTodayIstDateString, istDateTimeToIso } from '../lib/time';
+import type { Database } from '../types/database';
+import type { ActiveChatTarget } from './ChatModal';
 import { LocationSelect, resolveLocationValue } from './LocationSelect';
 import type { ProfileRow } from './ProfileSetupModal';
+
+type SearchRideRow = Database['public']['Functions']['search_rides']['Returns'][number];
+type RideRequestRow = Database['public']['Tables']['ride_requests']['Row'];
 
 interface PostRideViewProps {
   profile: ProfileRow;
   onRideCreated: (message: string) => void;
   onGoToMyRides: () => void;
+  onOpenChat: (target: ActiveChatTarget) => void;
+  onStatusToast: (msg: string) => void;
 }
 
 function getIstDateKey(iso: string): string {
@@ -46,9 +64,12 @@ export function PostRideView({
   profile,
   onRideCreated,
   onGoToMyRides,
+  onOpenChat,
+  onStatusToast,
 }: PostRideViewProps) {
   const { filters } = useRideFilters();
   const todayIst = getTodayIstDateString();
+  const myYearInfo = computeAcademicYearInfo(profile.program_code, profile.admission_year);
   const allowedGenderPrefs = getAllowedGenderPrefs(
     profile.gender === 'female' ? 'female' : 'male'
   );
@@ -65,7 +86,6 @@ export function PostRideView({
     filters.destinationSelect === CUSTOM_LOCATION_OPTION ? filters.destinationCustom : ''
   );
   const [date, setDate] = useState<string>(() => filters.date || '');
-  // Departure time ALWAYS starts empty by default
   const [time, setTime] = useState<string>('');
 
   const [flexibilityMins, setFlexibilityMins] = useState<FlexibilityMins>(60);
@@ -80,9 +100,26 @@ export function PostRideView({
   const [formError, setFormError] = useState<string | null>(null);
   const [showManageLink, setShowManageLink] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+
+  // Smart Pre-Post Matching modal state
+  const [matchingRides, setMatchingRides] = useState<SearchRideRow[]>([]);
+  const [requestsByRide, setRequestsByRide] = useState<Record<string, RideRequestRow>>({});
+  const [matchIntroNotes, setMatchIntroNotes] = useState<Record<string, string>>({});
+  const [requestingMatchId, setRequestingMatchId] = useState<string | null>(null);
+  const [matchModalError, setMatchModalError] = useState<string | null>(null);
+  const [pendingPayload, setPendingPayload] = useState<{
+    displayName: string;
+    origin: string;
+    destination: string;
+    departureIso: string;
+    flexibilityMins: FlexibilityMins;
+    seatsAvailable: CoTravelerCount;
+    genderPref: GenderPref;
+    notes: string;
+  } | null>(null);
+  const matchDialogRef = useRef<HTMLDialogElement>(null);
 
   function handleSwapLocations() {
     setSwapRotated((r) => !r);
@@ -99,6 +136,68 @@ export function PostRideView({
     resolvedOrigin.length > 0 &&
     resolvedDestination.length > 0 &&
     resolvedOrigin.toLowerCase() === resolvedDestination.toLowerCase();
+
+  function closeMatchModal() {
+    if (matchDialogRef.current) {
+      matchDialogRef.current.close();
+      matchDialogRef.current.returnValue = '';
+    }
+    setMatchingRides([]);
+    setPendingPayload(null);
+    setMatchModalError(null);
+  }
+
+  async function executeCreateRide(payload: NonNullable<typeof pendingPayload>) {
+    setSubmitting(true);
+    setFormError(null);
+    setShowManageLink(false);
+
+    try {
+      const { error } = await supabase.rpc('create_ride', {
+        p_display_name: payload.displayName,
+        p_origin: payload.origin,
+        p_destination: payload.destination,
+        p_departure_time: payload.departureIso,
+        p_flexibility_mins: payload.flexibilityMins,
+        p_seats_available: payload.seatsAvailable,
+        p_gender_pref: payload.genderPref,
+        p_notes: payload.notes,
+      });
+
+      if (error) {
+        const msg = error.message || 'Could not post ride.';
+        if (error.code === '23505') {
+          setShowManageLink(true);
+          setFormError(
+            'You already posted an active ride for this route on this date. Manage it in My Rides.'
+          );
+          return;
+        }
+        if (msg.toLowerCase().includes('maximum 3 active')) {
+          setShowManageLink(true);
+        }
+        setFormError(msg);
+        return;
+      }
+
+      setOriginSelect('');
+      setOriginCustom('');
+      setDestinationSelect('');
+      setDestinationCustom('');
+      setDate('');
+      setTime('');
+      setNotes('');
+      setSubmitAttempted(false);
+
+      const okMsg = 'Ride posted! Students can now send you a join request.';
+      setSuccessMessage(okMsg);
+      onRideCreated(okMsg);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unexpected error while posting ride.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -157,22 +256,52 @@ export function PostRideView({
       return;
     }
 
-    if (Date.parse(departureIso) <= Date.now() - 5 * 60 * 1000) {
+    const targetMs = Date.parse(departureIso);
+    if (targetMs <= Date.now() - 5 * 60 * 1000) {
       setFormError('Departure time must be in the future (IST).');
       document.getElementById('post-time')?.focus();
       return;
     }
 
+    const payload = {
+      displayName: trimmedName,
+      origin: resolvedOrigin,
+      destination: resolvedDestination,
+      departureIso,
+      flexibilityMins,
+      seatsAvailable: coTravelers,
+      genderPref,
+      notes: notes.trim(),
+    };
+
     setSubmitting(true);
 
     try {
-      const { data: existingRides } = await supabase
-        .from('rides')
-        .select('id, origin, destination, departure_time, status')
-        .eq('user_id', profile.user_id)
-        .eq('status', 'open');
+      const windowMs = 2 * 60 * 60 * 1000;
+      const minTimeIso = new Date(targetMs - windowMs).toISOString();
+      const maxTimeIso = new Date(targetMs + windowMs).toISOString();
 
-      const hasDuplicate = (existingRides ?? []).some(
+      const [existingOwnRes, matchSearchRes, myReqRes] = await Promise.all([
+        supabase
+          .from('rides')
+          .select('id, origin, destination, departure_time, status')
+          .eq('user_id', profile.user_id)
+          .eq('status', 'open'),
+        supabase.rpc('search_rides', {
+          p_origin: resolvedOrigin,
+          p_destination: resolvedDestination,
+          p_min_time: minTimeIso,
+          p_max_time: maxTimeIso,
+          p_gender_pref: 'All',
+          p_year_filter: 'all',
+          p_sort_mode: 'same_year',
+          p_limit: 25,
+          p_offset: 0,
+        }),
+        supabase.from('ride_requests').select('*').eq('requester_id', profile.user_id),
+      ]);
+
+      const hasDuplicate = (existingOwnRes.data ?? []).some(
         (r) =>
           r.origin.trim().toLowerCase() === resolvedOrigin.toLowerCase() &&
           r.destination.trim().toLowerCase() === resolvedDestination.toLowerCase() &&
@@ -188,59 +317,88 @@ export function PostRideView({
         return;
       }
 
-      const { error } = await supabase.rpc('create_ride', {
-        p_display_name: trimmedName,
-        p_origin: resolvedOrigin,
-        p_destination: resolvedDestination,
-        p_departure_time: departureIso,
-        p_flexibility_mins: flexibilityMins,
-        p_seats_available: coTravelers,
-        p_gender_pref: genderPref,
-        p_notes: notes.trim(),
+      const matches = (matchSearchRes.data ?? []).filter((r) => {
+        if (r.user_id === profile.user_id) return false;
+        if (r.origin.trim().toLowerCase() !== resolvedOrigin.toLowerCase()) return false;
+        if (r.destination.trim().toLowerCase() !== resolvedDestination.toLowerCase()) return false;
+        if (getIstDateKey(r.departure_time) !== date) return false;
+        if (Math.abs(Date.parse(r.departure_time) - targetMs) > windowMs) return false;
+
+        // Strictly respect existing ride gender restriction + posting user's gender
+        const eligibleForMe =
+          r.gender_pref === 'Any' ||
+          (r.gender_pref === 'Female Only' && profile.gender === 'female') ||
+          (r.gender_pref === 'Male Only' && profile.gender === 'male');
+        if (!eligibleForMe) return false;
+
+        // Respect posting user's selected gender preference
+        if (genderPref !== 'Any' && r.gender_pref !== genderPref) return false;
+        return true;
       });
 
-      if (error) {
-        const msg = error.message || 'Could not post ride.';
-        if (error.code === '23505') {
-          setShowManageLink(true);
-          setFormError(
-            'You already posted an active ride for this route on this date. Manage it in My Rides.'
-          );
-          setSubmitting(false);
-          return;
+      if (matches.length > 0) {
+        const reqMap: Record<string, RideRequestRow> = {};
+        for (const req of myReqRes.data ?? []) {
+          reqMap[req.ride_id] = req;
         }
-        if (msg.toLowerCase().includes('maximum 3 active')) {
-          setShowManageLink(true);
-        }
-        setFormError(msg);
+        setRequestsByRide(reqMap);
+        setMatchingRides(matches);
+        setPendingPayload(payload);
+        setMatchModalError(null);
         setSubmitting(false);
+        matchDialogRef.current?.showModal();
         return;
       }
 
-      setOriginSelect('');
-      setOriginCustom('');
-      setDestinationSelect('');
-      setDestinationCustom('');
-      setDate('');
-      setTime('');
-      setNotes('');
-      setSubmitAttempted(false);
-
-      const okMsg = 'Ride posted! Students can now send you a join request.';
-      setSuccessMessage(okMsg);
-      onRideCreated(okMsg);
+      await executeCreateRide(payload);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Unexpected error while posting ride.');
-    } finally {
+      setFormError(err instanceof Error ? err.message : 'Unexpected error while checking rides.');
       setSubmitting(false);
     }
+  }
+
+  async function handleRequestMatchingRide(ride: SearchRideRow) {
+    setRequestingMatchId(ride.id);
+    setMatchModalError(null);
+
+    const note = (matchIntroNotes[ride.id] ?? '').trim();
+    const { data, error } = await supabase
+      .from('ride_requests')
+      .insert({
+        ride_id: ride.id,
+        requester_id: profile.user_id,
+        intro_note: note || null,
+      })
+      .select()
+      .single();
+
+    if (error || !data) {
+      setMatchModalError(
+        error?.code === '23505'
+          ? 'You already sent a request for this ride.'
+          : error?.message || 'Unable to send request.'
+      );
+      setRequestingMatchId(null);
+      return;
+    }
+
+    setRequestsByRide((prev) => ({ ...prev, [data.ride_id]: data }));
+    setRequestingMatchId(null);
+    onStatusToast(`Join request sent to ${ride.display_name}!`);
+  }
+
+  async function handlePostAnyway() {
+    if (!pendingPayload) return;
+    const payload = pendingPayload;
+    closeMatchModal();
+    await executeCreateRide(payload);
   }
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Post a Ride</h1>
-        <p className="text-xs text-slate-500">
+        <h1 className="text-2xl font-bold tracking-tight text-white">Post a Ride</h1>
+        <p className="text-xs text-slate-400">
           Share your cab plan with verified BPHC students • Max 3 active upcoming rides
         </p>
       </div>
@@ -248,17 +406,17 @@ export function PostRideView({
       {successMessage && (
         <div
           role="status"
-          className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 space-y-2.5"
+          className="rounded-2xl border border-emerald-400/30 bg-emerald-500/15 backdrop-blur-md p-4 text-sm text-emerald-100 space-y-2.5"
         >
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700 mt-0.5" aria-hidden="true" />
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300 mt-0.5" aria-hidden="true" />
             <p className="font-medium">{successMessage}</p>
           </div>
           <div className="flex flex-wrap gap-2 pl-7">
             <button
               type="button"
               onClick={onGoToMyRides}
-              className="min-h-10 rounded-xl bg-emerald-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+              className="min-h-10 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 cursor-pointer"
             >
               View in My Rides
             </button>
@@ -269,10 +427,10 @@ export function PostRideView({
       {formError && (
         <div
           role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 space-y-2.5"
+          className="rounded-2xl border border-rose-500/35 bg-rose-950/55 backdrop-blur-md p-4 text-sm text-rose-100 space-y-2.5"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
+            <AlertCircle className="h-5 w-5 shrink-0 text-rose-300 mt-0.5" aria-hidden="true" />
             <p>{formError}</p>
           </div>
           {showManageLink && (
@@ -280,7 +438,7 @@ export function PostRideView({
               <button
                 type="button"
                 onClick={onGoToMyRides}
-                className="min-h-10 rounded-xl bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 cursor-pointer"
+                className="min-h-10 rounded-xl bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-400 cursor-pointer"
               >
                 Go to My Rides
               </button>
@@ -293,13 +451,13 @@ export function PostRideView({
         ref={formRef}
         onSubmit={(e) => void handleSubmit(e)}
         noValidate
-        className="rounded-3xl border border-slate-200/80 bg-white/95 backdrop-blur-xs p-5 sm:p-7 shadow-sm space-y-6"
+        className="rounded-3xl border border-white/10 bg-slate-900/55 backdrop-blur-xl p-5 sm:p-7 shadow-[0_20px_50px_rgba(0,0,0,0.45)] space-y-6"
       >
         {/* Section 1: Route */}
         <section aria-labelledby="section-route" className="space-y-4">
-          <div className="flex items-center gap-2 text-slate-900">
-            <MapPin className="h-4 w-4 text-teal-700" aria-hidden="true" />
-            <h2 id="section-route" className="text-sm font-bold uppercase tracking-wider text-slate-700">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+            <h2 id="section-route" className="text-xs font-bold uppercase tracking-wider text-slate-300">
               1. Route
             </h2>
           </div>
@@ -320,7 +478,7 @@ export function PostRideView({
                 onCustomChange={setOriginCustom}
               />
               {submitAttempted && !resolvedOrigin && (
-                <p className="text-xs text-red-700">Select a pickup point.</p>
+                <p className="text-xs text-rose-300">Select a pickup point.</p>
               )}
             </div>
 
@@ -328,7 +486,7 @@ export function PostRideView({
               type="button"
               onClick={handleSwapLocations}
               aria-label="Swap origin and destination"
-              className="min-h-12 w-full sm:w-12 inline-flex items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-teal-700 shadow-2xs transition hover:bg-teal-50 hover:border-teal-200 cursor-pointer"
+              className="min-h-12 w-full sm:w-12 inline-flex items-center justify-center rounded-full border border-white/15 bg-white/5 text-cyan-300 shadow-sm transition hover:bg-cyan-500/15 hover:border-cyan-400/40 cursor-pointer"
             >
               <ArrowLeftRight
                 className={`h-4 w-4 transition-transform duration-300 ${
@@ -354,33 +512,33 @@ export function PostRideView({
                 onCustomChange={setDestinationCustom}
               />
               {submitAttempted && !resolvedDestination && (
-                <p className="text-xs text-red-700">Select a drop point.</p>
+                <p className="text-xs text-rose-300">Select a drop point.</p>
               )}
             </div>
           </div>
 
           {isSameRoute && (
-            <p className="text-xs font-medium text-red-700" role="alert">
+            <p className="text-xs font-medium text-rose-300" role="alert">
               Origin and Destination must be different locations.
             </p>
           )}
         </section>
 
-        <hr className="border-slate-100" />
+        <hr className="border-white/10" />
 
         {/* Section 2: Schedule */}
         <section aria-labelledby="section-schedule" className="space-y-4">
-          <div className="flex items-center gap-2 text-slate-900">
-            <CalendarClock className="h-4 w-4 text-teal-700" aria-hidden="true" />
-            <h2 id="section-schedule" className="text-sm font-bold uppercase tracking-wider text-slate-700">
+          <div className="flex items-center gap-2">
+            <CalendarClock className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+            <h2 id="section-schedule" className="text-xs font-bold uppercase tracking-wider text-slate-300">
               2. Schedule (IST)
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
-              <label htmlFor="post-date" className="block text-sm font-medium text-slate-700">
-                Departure Date <span className="text-red-600" aria-hidden="true">*</span>
+              <label htmlFor="post-date" className="block text-sm font-medium text-slate-200">
+                Departure Date <span className="text-rose-400" aria-hidden="true">*</span>
               </label>
               <input
                 id="post-date"
@@ -390,16 +548,16 @@ export function PostRideView({
                 min={todayIst}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="field-input w-full min-h-12 rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+                className="field-input w-full min-h-12 rounded-xl border border-white/15 bg-slate-950/75 px-3.5 py-2.5 text-white shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
               />
               {submitAttempted && !date && (
-                <p className="text-xs text-red-700">Departure date is required.</p>
+                <p className="text-xs text-rose-300">Departure date is required.</p>
               )}
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="post-time" className="block text-sm font-medium text-slate-700">
-                Departure Time <span className="text-red-600" aria-hidden="true">*</span>
+              <label htmlFor="post-time" className="block text-sm font-medium text-slate-200">
+                Departure Time <span className="text-rose-400" aria-hidden="true">*</span>
               </label>
               <input
                 id="post-time"
@@ -408,16 +566,16 @@ export function PostRideView({
                 required
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="field-input w-full min-h-12 rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+                className="field-input w-full min-h-12 rounded-xl border border-white/15 bg-slate-950/75 px-3.5 py-2.5 text-white shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
               />
               {submitAttempted && !time && (
-                <p className="text-xs text-red-700">Departure time is required.</p>
+                <p className="text-xs text-rose-300">Departure time is required.</p>
               )}
             </div>
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-slate-700">Time Flexibility</legend>
+            <legend className="text-sm font-medium text-slate-200">Time Flexibility</legend>
             <div className="grid grid-cols-4 gap-2">
               {FLEXIBILITY_PILLS.map((opt) => {
                 const active = flexibilityMins === opt.value;
@@ -429,8 +587,8 @@ export function PostRideView({
                     onClick={() => setFlexibilityMins(opt.value)}
                     className={`min-h-11 rounded-xl border px-2 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${
                       active
-                        ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-cyan-400/60 bg-cyan-500/20 text-white ring-2 ring-cyan-400/20'
+                        : 'border-white/15 bg-slate-950/60 text-slate-300 hover:bg-white/5 hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -441,22 +599,22 @@ export function PostRideView({
           </fieldset>
         </section>
 
-        <hr className="border-slate-100" />
+        <hr className="border-white/10" />
 
         {/* Section 3: Ride Preferences */}
         <section aria-labelledby="section-prefs" className="space-y-4">
-          <div className="flex items-center gap-2 text-slate-900">
-            <Users className="h-4 w-4 text-teal-700" aria-hidden="true" />
-            <h2 id="section-prefs" className="text-sm font-bold uppercase tracking-wider text-slate-700">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+            <h2 id="section-prefs" className="text-xs font-bold uppercase tracking-wider text-slate-300">
               3. Ride Preferences
             </h2>
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-slate-700">
+            <legend className="text-sm font-medium text-slate-200">
               Co-travelers Needed
             </legend>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-400">
               How many people do you want to split the cab with?
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -470,8 +628,8 @@ export function PostRideView({
                     onClick={() => setCoTravelers(opt.value)}
                     className={`min-h-11 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${
                       active
-                        ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-cyan-400/60 bg-cyan-500/20 text-white ring-2 ring-cyan-400/20'
+                        : 'border-white/15 bg-slate-950/60 text-slate-300 hover:bg-white/5 hover:text-white'
                     }`}
                   >
                     {opt.label}
@@ -482,7 +640,7 @@ export function PostRideView({
           </fieldset>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-slate-700">
+            <legend className="text-sm font-medium text-slate-200">
               Gender Preference
             </legend>
             <div className="grid grid-cols-2 gap-2.5">
@@ -496,8 +654,8 @@ export function PostRideView({
                     onClick={() => setGenderPref(pref)}
                     className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${
                       active
-                        ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-cyan-400/60 bg-cyan-500/20 text-white ring-2 ring-cyan-400/20'
+                        : 'border-white/15 bg-slate-950/60 text-slate-300 hover:bg-white/5 hover:text-white'
                     }`}
                   >
                     {pref}
@@ -508,20 +666,20 @@ export function PostRideView({
           </fieldset>
         </section>
 
-        <hr className="border-slate-100" />
+        <hr className="border-white/10" />
 
-        {/* Section 4: Details & Approval-Only Privacy */}
+        {/* Section 4: Ride Details & Privacy */}
         <section aria-labelledby="section-details" className="space-y-4">
-          <div className="flex items-center gap-2 text-slate-900">
-            <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
-            <h2 id="section-details" className="text-sm font-bold uppercase tracking-wider text-slate-700">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-cyan-400" aria-hidden="true" />
+            <h2 id="section-details" className="text-xs font-bold uppercase tracking-wider text-slate-300">
               4. Ride Details &amp; Privacy
             </h2>
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="post-name" className="block text-sm font-medium text-slate-700">
-              Display Name <span className="text-red-600" aria-hidden="true">*</span>
+            <label htmlFor="post-name" className="block text-sm font-medium text-slate-200">
+              Display Name <span className="text-rose-400" aria-hidden="true">*</span>
             </label>
             <input
               id="post-name"
@@ -533,13 +691,13 @@ export function PostRideView({
               autoComplete="given-name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="field-input w-full min-h-12 rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+              className="field-input w-full min-h-12 rounded-xl border border-white/15 bg-slate-950/75 px-3.5 py-2.5 text-white shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
             />
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor="post-notes" className="block text-sm font-medium text-slate-700">
+              <label htmlFor="post-notes" className="block text-sm font-medium text-slate-200">
                 Notes (optional)
               </label>
               <span className="text-xs text-slate-400">{notes.length}/200</span>
@@ -552,16 +710,16 @@ export function PostRideView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g., Flight AI 542 lands at 5:30 PM, 2 trolley bags"
-              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+              className="w-full rounded-xl border border-white/15 bg-slate-950/75 px-3.5 py-2.5 text-white placeholder:text-slate-500 shadow-inner focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25"
             />
           </div>
 
-          <div className="rounded-2xl border border-emerald-200/90 bg-gradient-to-br from-emerald-50/90 to-teal-50/70 p-4 text-xs text-emerald-950 space-y-1.5">
-            <div className="flex items-center gap-2 font-bold text-emerald-900">
-              <MessageSquareLock className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+          <div className="rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-4 text-xs text-cyan-100 space-y-1.5">
+            <div className="flex items-center gap-2 font-bold text-cyan-200">
+              <MessageSquareLock className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
               <span>Zero phone numbers stored</span>
             </div>
-            <p className="text-emerald-900/90 leading-relaxed">
+            <p className="text-cyan-100/85 leading-relaxed">
               Interested students send a join request with their verified BITS ID. You choose whether to accept and open a private 1-on-1 chat (auto-deleted 2 hours after departure).
             </p>
           </div>
@@ -570,12 +728,186 @@ export function PostRideView({
         <button
           type="submit"
           disabled={submitting}
-          className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#4285F4] via-[#24C1E0] to-[#7C4DFF] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {submitting ? 'Posting ride...' : 'Post Ride'}
+          {submitting ? 'Checking matching rides...' : 'Post Ride'}
         </button>
       </form>
+
+      {/* Smart Pre-Post Matching Rides Modal */}
+      <dialog
+        ref={matchDialogRef}
+        aria-labelledby="match-modal-title"
+        onClose={closeMatchModal}
+        className="m-auto w-[calc(100%-1.5rem)] max-w-xl max-h-[86dvh] rounded-3xl border border-white/15 bg-slate-900/95 backdrop-blur-2xl p-5 sm:p-6 text-slate-100 shadow-[0_25px_80px_rgba(0,0,0,0.75)] overflow-y-auto"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4285F4] to-[#24C1E0] text-white shadow-md">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h1 id="match-modal-title" className="text-lg font-bold text-white">
+                Matching Ride(s) Already Available!
+              </h1>
+              <p className="text-xs text-slate-400">
+                Save time and split an existing cab within ±2 hours of your route.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close matching rides dialog"
+            onClick={closeMatchModal}
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {matchModalError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-rose-500/35 bg-rose-950/60 px-3.5 py-2.5 text-xs text-rose-200 flex items-start gap-2"
+          >
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{matchModalError}</span>
+          </div>
+        )}
+
+        <ul className="mt-4 space-y-3">
+          {matchingRides.map((ride) => {
+            const posterYear = computeAcademicYearInfo(
+              ride.poster_program_code,
+              ride.poster_admission_year
+            );
+            const isSameYear = posterYear.yearRank === myYearInfo.yearRank;
+            const existingReq = requestsByRide[ride.id];
+
+            return (
+              <li
+                key={ride.id}
+                className="rounded-2xl border border-white/10 bg-slate-950/65 p-4 space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-white">{ride.display_name}</span>
+                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-slate-200">
+                      {posterYear.yearLabel}
+                    </span>
+                    {isSameYear && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300 border border-emerald-400/30">
+                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                        Same Year
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-semibold text-slate-100">
+                    <Calendar className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+                    {formatIstDateTime(ride.departure_time)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-slate-300 border border-white/10">
+                    <Clock className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                    {formatFlexibilityBadge(ride.flexibility_mins)}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 px-2.5 py-1 font-semibold text-cyan-200 border border-cyan-400/25">
+                    <Users className="h-3 w-3" aria-hidden="true" />
+                    {formatCoTravelersLabel(ride.seats_available)}
+                  </span>
+                  {ride.gender_pref !== 'Any' && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-200 border border-amber-400/25">
+                      <Shield className="h-3 w-3" aria-hidden="true" />
+                      {ride.gender_pref}
+                    </span>
+                  )}
+                </div>
+
+                {ride.notes && (
+                  <p className="rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-xs text-slate-300">
+                    {ride.notes}
+                  </p>
+                )}
+
+                {!existingReq ? (
+                  <div className="space-y-2 pt-1">
+                    <input
+                      type="text"
+                      maxLength={250}
+                      value={matchIntroNotes[ride.id] ?? ''}
+                      onChange={(e) =>
+                        setMatchIntroNotes((prev) => ({ ...prev, [ride.id]: e.target.value }))
+                      }
+                      placeholder="Optional note (e.g., 1 person, 1 bag, ready at gate)"
+                      className="w-full min-h-10 rounded-xl border border-white/15 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder:text-slate-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={requestingMatchId === ride.id}
+                      onClick={() => void handleRequestMatchingRide(ride)}
+                      className="min-h-11 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4285F4] to-[#24C1E0] px-4 py-2 text-xs font-semibold text-white shadow-md hover:brightness-110 disabled:opacity-60 cursor-pointer"
+                    >
+                      {requestingMatchId === ride.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      {requestingMatchId === ride.id ? 'Sending...' : 'Request to Join'}
+                    </button>
+                  </div>
+                ) : existingReq.status === 'accepted' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMatchModal();
+                      onOpenChat({
+                        requestId: existingReq.id,
+                        rideId: ride.id,
+                        partnerName: ride.display_name,
+                        partnerYearLabel: posterYear.yearLabel,
+                        origin: ride.origin,
+                        destination: ride.destination,
+                        departureTimeIso: ride.departure_time,
+                      });
+                    }}
+                    className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2 text-xs font-semibold text-slate-950 cursor-pointer"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    Accepted — Open Chat
+                  </button>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 px-3 py-1.5 text-xs font-semibold text-amber-200">
+                    <Send className="h-3 w-3" aria-hidden="true" />
+                    {existingReq.status === 'pending' ? 'Request Pending' : 'Declined'}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="mt-6 flex flex-wrap justify-end gap-2.5 border-t border-white/10 pt-4">
+          <button
+            type="button"
+            autoFocus
+            onClick={closeMatchModal}
+            className="min-h-11 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
+          >
+            Go Back &amp; Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => void handlePostAnyway()}
+            className="min-h-11 rounded-xl bg-gradient-to-r from-[#4285F4] via-[#24C1E0] to-[#7C4DFF] px-5 py-2 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 hover:brightness-110 cursor-pointer"
+          >
+            Post My Ride Anyway
+          </button>
+        </div>
+      </dialog>
     </div>
   );
 }

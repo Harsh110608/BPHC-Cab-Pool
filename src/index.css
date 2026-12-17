@@ -2,29 +2,35 @@
 
 @layer base {
   html {
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color-scheme: dark;
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
 
-  body {
-    background-color: #f8fafc;
-    background-image:
-      radial-gradient(at 15% 0%, rgba(16, 185, 129, 0.09) 0px, transparent 50%),
-      radial-gradient(at 85% 5%, rgba(13, 148, 136, 0.08) 0px, transparent 45%),
-      radial-gradient(at 50% 100%, rgba(226, 232, 240, 0.45) 0px, transparent 55%);
-    background-attachment: fixed;
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
   }
 
-  /* Prevent iOS zoom on form inputs */
+  body {
+    background: linear-gradient(180deg, #050814 0%, #0b1022 100%);
+    color: #f1f5f9;
+    min-height: 100dvh;
+  }
+
+  /* Prevent iOS zoom on form inputs & enforce crisp dark native date/time pickers */
   input,
   select,
   textarea {
     font: inherit;
     font-size: max(1rem, 1em);
+    color-scheme: dark;
   }
 
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid #24c1e0;
     outline-offset: 2px;
   }
 }
@@ -35,16 +41,16 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgb(15 23 42 / 0.55);
-  backdrop-filter: blur(4px);
+  background: rgb(5 8 20 / 0.78);
+  backdrop-filter: blur(8px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
 /* Post-interaction validation styling */
 .field-input:is(:user-invalid, .user-invalid-fallback) {
-  border-color: #dc2626;
-  background-color: #fef2f2;
+  border-color: rgba(244, 63, 94, 0.7);
+  background-color: rgba(136, 19, 55, 0.25);
 }
 
 .field-input:is(:user-invalid, .user-invalid-fallback) + .field-error {
