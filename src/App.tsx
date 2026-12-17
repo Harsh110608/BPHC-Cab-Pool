@@ -11,6 +11,7 @@ import { PostRideView } from './components/PostRideView';
 import { PrivacyModal } from './components/PrivacyModal';
 import { ProfileSetupModal, type ProfileRow } from './components/ProfileSetupModal';
 import { FiltersProvider, clearStoredFilters, useRideFilters } from './context/FiltersContext';
+import { PushAlertsProvider, usePushAlerts } from './context/PushAlertsContext';
 import { PwaInstallProvider } from './context/PwaInstallContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { computeAcademicYearInfo } from './lib/academicYear';
@@ -48,6 +49,21 @@ function readOAuthErrorFromUrl(): string | null {
   const cleanUrl = window.location.pathname;
   window.history.replaceState({}, document.title, cleanUrl);
   return rawError.replace(/\+/g, ' ');
+}
+
+function SignedInNavBar(props: Parameters<typeof NavBar>[0]) {
+  const { cleanupOnSignOut } = usePushAlerts();
+  return (
+    <NavBar
+      {...props}
+      onSignOut={() => {
+        void (async () => {
+          await cleanupOnSignOut();
+          props.onSignOut();
+        })();
+      }}
+    />
+  );
 }
 
 function AppShell() {
@@ -257,22 +273,23 @@ function AppShell() {
   const myYearInfo = computeAcademicYearInfo(profile.program_code, profile.admission_year);
 
   return (
-    <div className="min-h-dvh flex flex-col pb-24 sm:pb-8">
-      <a
-        href="#main-content"
-        className="visually-hidden fixed left-3 top-3 z-50 rounded-lg bg-slate-900 dark:bg-teal-500 px-3 py-2 text-xs font-semibold text-white dark:text-slate-950"
-      >
-        Skip to main content
-      </a>
+    <PushAlertsProvider userId={profile.user_id} onStatusToast={showToast}>
+      <div className="min-h-dvh flex flex-col pb-24 sm:pb-8">
+        <a
+          href="#main-content"
+          className="visually-hidden fixed left-3 top-3 z-50 rounded-lg bg-slate-900 dark:bg-teal-500 px-3 py-2 text-xs font-semibold text-white dark:text-slate-950"
+        >
+          Skip to main content
+        </a>
 
-      <NavBar
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        studentName={profile.display_name}
-        yearLabel={myYearInfo.yearLabel}
-        pendingInboxCount={pendingInboxCount}
-        onSignOut={() => void handleSignOut()}
-      />
+        <SignedInNavBar
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          studentName={profile.display_name}
+          yearLabel={myYearInfo.yearLabel}
+          pendingInboxCount={pendingInboxCount}
+          onSignOut={() => void handleSignOut()}
+        />
 
       {/* Accessible Non-Blocking Toast Region */}
       <div
@@ -342,7 +359,8 @@ function AppShell() {
       />
 
       <PrivacyModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
-    </div>
+      </div>
+    </PushAlertsProvider>
   );
 }
 

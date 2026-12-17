@@ -39,6 +39,7 @@ import type { Database } from '../types/database';
 import type { ActiveChatTarget } from './ChatModal';
 import { LocationSelect, resolveLocationValue } from './LocationSelect';
 import type { ProfileRow } from './ProfileSetupModal';
+import { PushAlertsBanner } from './PushAlertsBanner';
 
 type SearchRideRow = Database['public']['Functions']['search_rides']['Returns'][number];
 type RideRequestRow = Database['public']['Tables']['ride_requests']['Row'];
@@ -74,6 +75,7 @@ export function FindRidesView({
   const [introNote, setIntroNote] = useState('');
   const [sendingRequest, setSendingRequest] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [justSentRequest, setJustSentRequest] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const requestDialogRef = useRef<HTMLDialogElement>(null);
 
@@ -270,6 +272,7 @@ export function FindRidesView({
     }
 
     setRequestsByRide((prev) => ({ ...prev, [data.ride_id]: data }));
+    setJustSentRequest(true);
     setSendingRequest(false);
     closeRequestModal();
     onStatusToast('Join request sent! You will get an email once accepted.');
@@ -533,6 +536,10 @@ export function FindRidesView({
       </search>
 
       {/* Sort & Result Summary Bar */}
+      {justSentRequest && (
+        <PushAlertsBanner contextText="Turn on push alerts so your phone or laptop notifies you the moment your join request is accepted!" />
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
           {loading

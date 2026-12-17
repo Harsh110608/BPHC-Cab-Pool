@@ -22,6 +22,7 @@ import { supabase } from '../lib/supabase';
 import { formatIstDateTime } from '../lib/time';
 import type { Database } from '../types/database';
 import type { ActiveChatTarget } from './ChatModal';
+import { PushAlertsBanner } from './PushAlertsBanner';
 
 type RideRow = Database['public']['Tables']['rides']['Row'];
 type RideRequestRow = Database['public']['Tables']['ride_requests']['Row'];
@@ -554,6 +555,8 @@ export function MyRidesView({
           <span>Refresh</span>
         </button>
       </div>
+
+      <PushAlertsBanner contextText="Turn on push alerts to know immediately when someone requests your ride or accepts your join request." />
 
       {error && (
         <div

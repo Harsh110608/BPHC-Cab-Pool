@@ -1,4 +1,5 @@
 import { Car, ListChecks, LogOut, PlusCircle, Search } from 'lucide-react';
+import { EnableAlertsButton } from './EnableAlertsButton';
 import { InstallAppButton } from './InstallAppButton';
 import { ThemeToggleButton } from './ThemeToggleButton';
 
@@ -120,6 +121,7 @@ export function NavBar({
 
           {/* Right Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <EnableAlertsButton compactOnMobile />
             <InstallAppButton compactOnMobile />
             <ThemeToggleButton />
             <button

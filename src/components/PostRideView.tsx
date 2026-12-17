@@ -37,6 +37,7 @@ import type { Database } from '../types/database';
 import type { ActiveChatTarget } from './ChatModal';
 import { LocationSelect, resolveLocationValue } from './LocationSelect';
 import type { ProfileRow } from './ProfileSetupModal';
+import { PushAlertsBanner } from './PushAlertsBanner';
 
 type SearchRideRow = Database['public']['Functions']['search_rides']['Returns'][number];
 type RideRequestRow = Database['public']['Tables']['ride_requests']['Row'];
@@ -422,6 +423,10 @@ export function PostRideView({
             </button>
           </div>
         </div>
+      )}
+
+      {successMessage && (
+        <PushAlertsBanner contextText="Turn on push alerts for instant phone/desktop notifications when a batchmate requests to join your ride!" />
       )}
 
       {formError && (

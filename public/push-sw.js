@@ -1,0 +1,79 @@
+const APP_BASE_PATH = '/BPHC-Cab-Pool/';
+const DEFAULT_ICON = '/BPHC-Cab-Pool/pwa-192x192.png';
+
+function sanitizeNotificationUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+    return APP_BASE_PATH;
+  }
+  try {
+    const parsed = new URL(rawUrl, self.location.origin);
+    if (
+      parsed.origin === self.location.origin &&
+      parsed.pathname.startsWith(APP_BASE_PATH)
+    ) {
+      return parsed.pathname + parsed.search + parsed.hash;
+    }
+  } catch {
+    // Fall back to safe base path
+  }
+  return APP_BASE_PATH;
+}
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch {
+      payload = { body: event.data.text() };
+    }
+  }
+
+  const title =
+    typeof payload.title === 'string' && payload.title.trim()
+      ? payload.title.trim()
+      : 'BPHC Cab Pool';
+  const body =
+    typeof payload.body === 'string' && payload.body.trim()
+      ? payload.body.trim()
+      : 'You have a new cab pool update.';
+  const url = sanitizeNotificationUrl(payload.url);
+
+  // Always wrap showNotification inside event.waitUntil for iOS Safari Web Push compliance
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: DEFAULT_ICON,
+      badge: DEFAULT_ICON,
+      data: { url },
+      tag: typeof payload.tag === 'string' ? payload.tag : 'bphc-cab-pool-alert',
+      renotify: true,
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  const targetUrl = sanitizeNotificationUrl(event.notification?.data?.url);
+
+  event.waitUntil(
+    (async () => {
+      const windowClients = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+
+      for (const client of windowClients) {
+        if (client.url.includes(APP_BASE_PATH) && 'focus' in client) {
+          await client.focus();
+          return;
+        }
+      }
+
+      if (self.clients.openWindow) {
+        await self.clients.openWindow(targetUrl);
+      }
+    })()
+  );
+});
