@@ -11,6 +11,7 @@ import { PostRideView } from './components/PostRideView';
 import { PrivacyModal } from './components/PrivacyModal';
 import { ProfileSetupModal, type ProfileRow } from './components/ProfileSetupModal';
 import { FiltersProvider, clearStoredFilters, useRideFilters } from './context/FiltersContext';
+import { PwaInstallProvider } from './context/PwaInstallContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { computeAcademicYearInfo } from './lib/academicYear';
 import { isCampusEmail } from './lib/constants';
@@ -348,9 +349,11 @@ function AppShell() {
 export function App() {
   return (
     <ThemeProvider>
-      <FiltersProvider>
-        <AppShell />
-      </FiltersProvider>
+      <PwaInstallProvider>
+        <FiltersProvider>
+          <AppShell />
+        </FiltersProvider>
+      </PwaInstallProvider>
     </ThemeProvider>
   );
 }

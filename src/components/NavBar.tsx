@@ -1,4 +1,5 @@
 import { Car, ListChecks, LogOut, PlusCircle, Search } from 'lucide-react';
+import { InstallAppButton } from './InstallAppButton';
 import { ThemeToggleButton } from './ThemeToggleButton';
 
 export type AppTab = 'find' | 'post' | 'my-rides';
@@ -119,6 +120,7 @@ export function NavBar({
 
           {/* Right Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <InstallAppButton compactOnMobile />
             <ThemeToggleButton />
             <button
               type="button"

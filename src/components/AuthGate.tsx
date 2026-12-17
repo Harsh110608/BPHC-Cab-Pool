@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Car, Clock, Lock, MessageSquareLock, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Footer } from './Footer';
+import { InstallAppButton } from './InstallAppButton';
 import { ThemeToggleButton } from './ThemeToggleButton';
 
 interface AuthGateProps {
@@ -60,7 +61,10 @@ export function AuthGate({
                 </p>
               </div>
             </div>
-            <ThemeToggleButton compact />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <InstallAppButton compactOnMobile />
+              <ThemeToggleButton compact />
+            </div>
           </div>
 
           <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
