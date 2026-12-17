@@ -347,7 +347,7 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Write a message or share your phone number..."
-                  className="w-full max-h-28 min-h-11 resize-none rounded-2xl border border-slate-300/90 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-teal-700 focus:bg-white focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
+                  className="w-full max-h-28 min-h-11 resize-none rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-teal-700 focus:bg-white focus:ring-2 focus:ring-teal-500/20 dark:border-white/15 dark:bg-[#0F172A] dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:bg-[#0F172A] dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 {draft.length >= 380 && (
                   <span className="absolute right-2.5 bottom-1.5 text-[10px] text-slate-400">
