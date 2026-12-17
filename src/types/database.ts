@@ -127,6 +127,36 @@ export type Database = {
           },
         ]
       }
+      ride_request_audit: {
+        Row: {
+          created_at: string
+          id: number
+          requester_id: string
+          ride_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          requester_id: string
+          ride_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          requester_id?: string
+          ride_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ride_request_audit_ride_id_fkey"
+            columns: ["ride_id"]
+            isOneToOne: false
+            referencedRelation: "rides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ride_requests: {
         Row: {
           created_at: string
