@@ -84,15 +84,12 @@ export function LocationSelect({
   const [openCategoryId, setOpenCategoryId] = useState<LocationCategory['id'] | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
   const panelId = useId();
 
   const isCustom = value === CUSTOM_LOCATION_OPTION;
   const customInputId = `${id}-custom`;
-  const defaultPlaceholder = allowAny
-    ? `Any ${label.toLowerCase()}`
-    : `Select ${label.toLowerCase()}`;
+  const defaultPlaceholder = `Select ${label.toLowerCase()}`;
 
   const LeadingIcon = getLocationLeadingIcon(value);
 
@@ -123,7 +120,6 @@ export function LocationSelect({
     if (isOpen) {
       const matchedCat = LOCATION_CATEGORIES.find((cat) => cat.items.includes(value));
       setOpenCategoryId(matchedCat?.id ?? null);
-      window.setTimeout(() => searchInputRef.current?.focus(), 20);
     } else {
       setSearchQuery('');
     }
@@ -261,7 +257,6 @@ export function LocationSelect({
                 aria-hidden="true"
               />
               <input
-                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -329,21 +324,6 @@ export function LocationSelect({
               </>
             ) : (
               <>
-                {allowAny && (
-                  <button
-                    type="button"
-                    onClick={() => selectOption('')}
-                    className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer ${
-                      value === ''
-                        ? 'bg-[#E1ECE4] font-semibold text-[#3A5442] dark:bg-[#232D29] dark:text-[#A8CEB4]'
-                        : 'text-[#5E6B63] hover:bg-[#F1F5F2] dark:text-[#A5B3AA] dark:hover:bg-[#222926]'
-                    }`}
-                  >
-                    <span>{placeholder ?? defaultPlaceholder}</span>
-                    {value === '' && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-                  </button>
-                )}
-
                 {/* Quick Direct Picks: BPHC Main Gate & RGIA Airport */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {QUICK_LOCATIONS.map((quick, idx) => {

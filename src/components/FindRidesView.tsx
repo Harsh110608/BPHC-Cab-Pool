@@ -515,7 +515,7 @@ export function FindRidesView({
                   value={filters.originSelect}
                   customValue={filters.originCustom}
                   allowAny
-                  placeholder="Any pickup point"
+                  placeholder="Select pickup point"
                   onSelectChange={(val) =>
                     setFilters((prev) => ({
                       ...prev,
@@ -595,7 +595,7 @@ export function FindRidesView({
                   value={filters.destinationSelect}
                   customValue={filters.destinationCustom}
                   allowAny
-                  placeholder="Any drop point"
+                  placeholder="Select drop point"
                   onSelectChange={(val) =>
                     setFilters((prev) => ({
                       ...prev,
