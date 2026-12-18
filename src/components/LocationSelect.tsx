@@ -1,4 +1,25 @@
-import { CUSTOM_LOCATION_OPTION, PRESET_LOCATIONS } from '../lib/constants';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  Building2,
+  Bus,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Landmark,
+  MapPin,
+  PenLine,
+  Plane,
+  Search,
+  ShoppingBag,
+  TrainFront,
+  X,
+} from 'lucide-react';
+import {
+  CUSTOM_LOCATION_OPTION,
+  LOCATION_CATEGORIES,
+  QUICK_LOCATIONS,
+  type LocationCategory,
+} from '../lib/constants';
 
 interface LocationSelectProps {
   id: string;
@@ -24,6 +45,28 @@ export function resolveLocationValue(selectValue: string, customValue: string): 
   return selectValue.trim();
 }
 
+function getCategoryIcon(categoryId: LocationCategory['id']) {
+  switch (categoryId) {
+    case 'railway':
+      return TrainFront;
+    case 'malls':
+      return ShoppingBag;
+    case 'transit':
+      return Bus;
+    case 'landmarks':
+      return Landmark;
+  }
+}
+
+function getLocationLeadingIcon(value: string) {
+  if (!value) return MapPin;
+  if (value === CUSTOM_LOCATION_OPTION) return PenLine;
+  if (value === QUICK_LOCATIONS[0].value) return Building2;
+  if (value === QUICK_LOCATIONS[1].value) return Plane;
+  const matchedCat = LOCATION_CATEGORIES.find((cat) => cat.items.includes(value));
+  return matchedCat ? getCategoryIcon(matchedCat.id) : MapPin;
+}
+
 export function LocationSelect({
   id,
   label,
@@ -36,12 +79,106 @@ export function LocationSelect({
   onSelectChange,
   onCustomChange,
 }: LocationSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [openCategoryId, setOpenCategoryId] = useState<LocationCategory['id'] | null>(null);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const customInputRef = useRef<HTMLInputElement>(null);
+  const panelId = useId();
+
   const isCustom = value === CUSTOM_LOCATION_OPTION;
   const customInputId = `${id}-custom`;
-  const defaultPlaceholder = allowAny ? `Any ${label.toLowerCase()}` : `Select ${label.toLowerCase()}`;
+  const defaultPlaceholder = allowAny
+    ? `Any ${label.toLowerCase()}`
+    : `Select ${label.toLowerCase()}`;
+
+  const LeadingIcon = getLocationLeadingIcon(value);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handlePointerDown(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (isOpen) {
+      const matchedCat = LOCATION_CATEGORIES.find((cat) => cat.items.includes(value));
+      setOpenCategoryId(matchedCat?.id ?? null);
+      window.setTimeout(() => searchInputRef.current?.focus(), 20);
+    } else {
+      setSearchQuery('');
+    }
+  }, [isOpen, value]);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+
+    const matches: Array<{ value: string; badge: string }> = [];
+    for (const quick of QUICK_LOCATIONS) {
+      if (
+        quick.value.toLowerCase().includes(q) ||
+        quick.label.toLowerCase().includes(q) ||
+        quick.subtitle.toLowerCase().includes(q)
+      ) {
+        matches.push({ value: quick.value, badge: 'Quick Pick' });
+      }
+    }
+    for (const cat of LOCATION_CATEGORIES) {
+      for (const item of cat.items) {
+        if (item.toLowerCase().includes(q) || cat.title.toLowerCase().includes(q)) {
+          matches.push({ value: item, badge: cat.title });
+        }
+      }
+    }
+    return matches;
+  }, [searchQuery]);
+
+  function selectOption(nextVal: string) {
+    onSelectChange(nextVal);
+    setIsOpen(false);
+    if (nextVal === CUSTOM_LOCATION_OPTION) {
+      window.setTimeout(() => customInputRef.current?.focus(), 30);
+    }
+  }
+
+  function handleUseSearchAsCustom() {
+    const clean = sanitizeLocationText(searchQuery).trim();
+    onSelectChange(CUSTOM_LOCATION_OPTION);
+    onCustomChange(clean);
+    setIsOpen(false);
+    window.setTimeout(() => customInputRef.current?.focus(), 30);
+  }
+
+  const displayLabel = isCustom
+    ? customValue.trim()
+      ? `Custom: ${customValue.trim()}`
+      : 'Custom Location...'
+    : value || (placeholder ?? defaultPlaceholder);
+
+  const hasSelection = value !== '';
 
   return (
-    <div className="space-y-1.5">
+    <div ref={containerRef} className={`relative space-y-1.5 ${isOpen ? 'z-30' : 'z-10'}`}>
       {!hideLabel && (
         <label htmlFor={id} className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
           {label}
@@ -53,35 +190,305 @@ export function LocationSelect({
         </label>
       )}
 
-      <select
-        id={id}
-        name={id}
-        value={value}
-        required={required}
-        onChange={(e) => onSelectChange(e.target.value)}
-        className={`w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3.5 py-2.5 shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380] ${
-          value === '' ? 'text-[#5E6B63]/75 dark:text-[#9BA8A0]' : 'text-[#2D3430] dark:text-[#EEF3EF] font-medium'
-        }`}
-      >
-        <option value="" disabled={!allowAny} className="text-[#5E6B63] dark:bg-[#181D20]">
-          {placeholder ?? defaultPlaceholder}
-        </option>
-        {PRESET_LOCATIONS.map((loc) => (
-          <option key={loc} value={loc} className="text-[#2D3430] dark:bg-[#181D20] dark:text-[#EEF3EF]">
-            {loc}
-          </option>
-        ))}
-        <option value={CUSTOM_LOCATION_OPTION} className="text-[#3A5442] dark:bg-[#181D20] dark:text-[#88B899]">
-          Custom Location...
-        </option>
-      </select>
+      <div className="relative flex items-center">
+        <button
+          id={id}
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          onClick={() => setIsOpen((prev) => !prev)}
+          className={`w-full min-h-12 flex items-center justify-between gap-2 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3.5 py-2.5 text-left shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380] cursor-pointer ${
+            allowAny && hasSelection ? 'pr-16' : ''
+          }`}
+        >
+          <span className="flex items-center gap-2.5 min-w-0">
+            <LeadingIcon
+              className={`h-4 w-4 shrink-0 ${
+                hasSelection
+                  ? 'text-[#46604E] dark:text-[#88B899]'
+                  : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
+              }`}
+              aria-hidden="true"
+            />
+            <span
+              className={`truncate text-sm ${
+                hasSelection
+                  ? 'font-medium text-[#2D3430] dark:text-[#EEF3EF]'
+                  : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
+              }`}
+            >
+              {displayLabel}
+            </span>
+          </span>
+
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-[#5E6B63] dark:text-[#A5B3AA] transition-transform duration-200 ${
+              isOpen ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {allowAny && hasSelection && (
+          <button
+            type="button"
+            aria-label={`Clear ${label.toLowerCase()}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectChange('');
+              setIsOpen(false);
+            }}
+            className="absolute right-9 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] dark:hover:text-[#EEF3EF] cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {/* Categorized Interactive Dropdown Panel */}
+      {isOpen && (
+        <div
+          id={panelId}
+          role="region"
+          aria-label={`Choose ${label.toLowerCase()}`}
+          className="absolute left-0 right-0 top-full mt-1.5 rounded-2xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#181D20] shadow-[0_18px_40px_-10px_rgba(45,52,48,0.24)] dark:shadow-black/75 overflow-hidden"
+        >
+          {/* Search Bar */}
+          <div className="border-b border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.14)] p-2.5 bg-[#F1F5F2]/80 dark:bg-[#13171A]/80">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#5E6B63] dark:text-[#9BA8A0]"
+                aria-hidden="true"
+              />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search railway station, mall, JBS, area..."
+                className="w-full min-h-9 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] pl-8 pr-8 py-1.5 text-xs text-[#2D3430] dark:text-[#EEF3EF] placeholder:text-[#5E6B63]/65 dark:placeholder:text-[#8EA195] focus:border-[#46604E] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear location search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#5E6B63] hover:text-[#2D3430] dark:text-[#A5B3AA] cursor-pointer"
+                >
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="max-h-72 overflow-y-auto p-2 space-y-1.5">
+            {searchQuery.trim() ? (
+              <>
+                {searchResults.length > 0 ? (
+                  <ul className="space-y-1">
+                    {searchResults.map((item) => {
+                      const active = value === item.value;
+                      return (
+                        <li key={item.value}>
+                          <button
+                            type="button"
+                            onClick={() => selectOption(item.value)}
+                            className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition cursor-pointer ${
+                              active
+                                ? 'bg-[#E1ECE4] font-semibold text-[#3A5442] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                                : 'text-[#2D3430] hover:bg-[#F1F5F2] dark:text-[#EEF3EF] dark:hover:bg-[#222926]'
+                            }`}
+                          >
+                            <span className="truncate">{item.value}</span>
+                            <span className="shrink-0 rounded-full bg-[#E1ECE4]/80 dark:bg-[#222926] px-2 py-0.5 text-[10px] font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
+                              {item.badge}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="px-3 py-2 text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
+                    No preset match found.
+                  </p>
+                )}
+
+                {searchQuery.trim().length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={handleUseSearchAsCustom}
+                    className="w-full flex items-center gap-2 rounded-xl border border-dashed border-[#46604E]/35 bg-[#E1ECE4]/50 dark:border-[#88B899]/35 dark:bg-[#222926] px-3 py-2 text-left text-xs font-semibold text-[#3A5442] dark:text-[#A8CEB4] hover:bg-[#E1ECE4] dark:hover:bg-[#2A332F] cursor-pointer"
+                  >
+                    <PenLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                      Use custom location: &ldquo;{sanitizeLocationText(searchQuery).trim()}&rdquo;
+                    </span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                {allowAny && (
+                  <button
+                    type="button"
+                    onClick={() => selectOption('')}
+                    className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs transition cursor-pointer ${
+                      value === ''
+                        ? 'bg-[#E1ECE4] font-semibold text-[#3A5442] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                        : 'text-[#5E6B63] hover:bg-[#F1F5F2] dark:text-[#A5B3AA] dark:hover:bg-[#222926]'
+                    }`}
+                  >
+                    <span>{placeholder ?? defaultPlaceholder}</span>
+                    {value === '' && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                  </button>
+                )}
+
+                {/* Quick Direct Picks: BPHC Main Gate & RGIA Airport */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {QUICK_LOCATIONS.map((quick, idx) => {
+                    const active = value === quick.value;
+                    const QuickIcon = idx === 0 ? Building2 : Plane;
+                    return (
+                      <button
+                        key={quick.value}
+                        type="button"
+                        onClick={() => selectOption(quick.value)}
+                        className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left transition cursor-pointer ${
+                          active
+                            ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] dark:border-[#7EA88B] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                            : 'border-[rgba(71,95,78,0.12)] bg-[#F1F5F2]/80 text-[#2D3430] hover:bg-[#E1ECE4]/60 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#1F2629] dark:text-[#EEF3EF] dark:hover:bg-[#222926]'
+                        }`}
+                      >
+                        <QuickIcon
+                          className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]"
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold">{quick.label}</p>
+                          <p className="truncate text-[10px] text-[#5E6B63] dark:text-[#A5B3AA]">
+                            {quick.subtitle}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Expandable Sub-Dropdown Categories */}
+                <div className="pt-1 space-y-1">
+                  {LOCATION_CATEGORIES.map((category) => {
+                    const CatIcon = getCategoryIcon(category.id);
+                    const expanded = openCategoryId === category.id;
+                    const containsSelected = category.items.includes(value);
+
+                    return (
+                      <div
+                        key={category.id}
+                        className="rounded-xl border border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.14)] overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          onClick={() =>
+                            setOpenCategoryId((prev) =>
+                              prev === category.id ? null : category.id
+                            )
+                          }
+                          className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left transition cursor-pointer ${
+                            expanded || containsSelected
+                              ? 'bg-[#E1ECE4]/75 text-[#2D3430] dark:bg-[#222C27] dark:text-[#EEF3EF]'
+                              : 'bg-[#F8F7F4] text-[#2D3430] hover:bg-[#F1F5F2] dark:bg-[#181D20] dark:text-[#EEF3EF] dark:hover:bg-[#1F2629]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <CatIcon
+                              className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]"
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold truncate">{category.title}</p>
+                              <p className="text-[10px] text-[#5E6B63] dark:text-[#A5B3AA] truncate">
+                                {category.subtitle}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="rounded-full bg-[#E1ECE4] dark:bg-[#232D29] px-1.5 py-0.5 text-[10px] font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
+                              {category.items.length}
+                            </span>
+                            <ChevronRight
+                              className={`h-3.5 w-3.5 text-[#5E6B63] dark:text-[#A5B3AA] transition-transform duration-200 ${
+                                expanded ? 'rotate-90' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </div>
+                        </button>
+
+                        {expanded && (
+                          <ul className="max-h-44 overflow-y-auto border-t border-[rgba(71,95,78,0.1)] dark:border-[rgba(169,201,179,0.12)] bg-[#F1F5F2]/60 dark:bg-[#13171A]/75 p-1.5 space-y-0.5">
+                            {category.items.map((item) => {
+                              const active = value === item;
+                              return (
+                                <li key={item}>
+                                  <button
+                                    type="button"
+                                    onClick={() => selectOption(item)}
+                                    className={`w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
+                                      active
+                                        ? 'bg-[#46604E] font-semibold text-white dark:bg-[#4C8261]'
+                                        : 'text-[#2D3430] hover:bg-[#E1ECE4]/70 dark:text-[#D5DFD8] dark:hover:bg-[#222926]'
+                                    }`}
+                                  >
+                                    <span className="truncate">{item}</span>
+                                    {active && (
+                                      <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Location Option */}
+                <button
+                  type="button"
+                  onClick={() => selectOption(CUSTOM_LOCATION_OPTION)}
+                  className={`w-full flex items-center justify-between gap-2 rounded-xl border border-dashed px-3 py-2 text-left text-xs font-semibold transition cursor-pointer ${
+                    isCustom
+                      ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] dark:border-[#7EA88B] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                      : 'border-[rgba(71,95,78,0.25)] bg-[#F1F5F2]/50 text-[#3A5442] hover:bg-[#E1ECE4]/60 dark:border-[rgba(169,201,179,0.22)] dark:bg-[#1F2629]/70 dark:text-[#88B899] dark:hover:bg-[#222926]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <PenLine className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Custom Location...</span>
+                  </span>
+                  {isCustom && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {isCustom && (
         <div className="pt-1 space-y-1">
-          <label htmlFor={customInputId} className="block text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
+          <label
+            htmlFor={customInputId}
+            className="block text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA]"
+          >
             Custom {label.toLowerCase()} (2–60 chars)
           </label>
           <input
+            ref={customInputRef}
             id={customInputId}
             name={customInputId}
             type="text"
@@ -90,7 +497,7 @@ export function LocationSelect({
             maxLength={60}
             value={customValue}
             onChange={(e) => onCustomChange(sanitizeLocationText(e.target.value))}
-            placeholder="e.g., Miyapur Metro Station"
+            placeholder="e.g., Tarnaka Metro Station"
             className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3.5 py-2.5 text-[#2D3430] dark:text-[#EEF3EF] placeholder:text-[#5E6B63]/65 dark:placeholder:text-[#9BA8A0] shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380]"
           />
           <p className="field-error items-center gap-1 text-xs text-[#B8544E] dark:text-[#E08983]">

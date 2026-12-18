@@ -3,16 +3,117 @@ export const GOOGLE_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim() ||
   '428498694059-qbn0bms9m1ei7tv2742rfdtfn104ulto.apps.googleusercontent.com';
 
+export interface LocationCategory {
+  id: 'railway' | 'malls' | 'transit' | 'landmarks';
+  title: string;
+  subtitle: string;
+  items: readonly string[];
+}
+
+export const QUICK_LOCATIONS = [
+  {
+    value: 'BPHC Campus (Main Gate)',
+    label: 'BPHC Main Gate',
+    subtitle: 'Campus Gate',
+  },
+  {
+    value: 'RGIA Airport (Shamshabad)',
+    label: 'RGIA Airport',
+    subtitle: 'Shamshabad',
+  },
+] as const;
+
+export const LOCATION_CATEGORIES: readonly LocationCategory[] = [
+  {
+    id: 'railway',
+    title: 'Railway Stations',
+    subtitle: 'Hyderabad & Secunderabad stations',
+    items: [
+      'Secunderabad Railway Station (SC)',
+      'Kacheguda Railway Station (KCG)',
+      'Nampally / Hyderabad Deccan (HYB)',
+      'Cherlapally Railway Station (CHZ)',
+      'Lingampally Railway Station (LPI)',
+      'Begumpet Railway Station (BMT)',
+      'Malkajgiri Railway Station (MJF)',
+      'Bolarum Railway Station (BMO)',
+      'Hi-Tech City Railway Station (HTCY)',
+      'Hafeezpet Railway Station (HFZ)',
+      'Falaknuma Railway Station (FM)',
+      'Ghatkesar Railway Station (GT)',
+      'Medchal Railway Station (MED)',
+      'Umdanagar Railway Station (UR)',
+      'James Street Railway Station (JET)',
+      'Sanjeevaiah Park Station (SJVP)',
+      'Khairatabad Railway Station (KQD)',
+      'Lakdikapul Railway Station (LKPL)',
+    ],
+  },
+  {
+    id: 'malls',
+    title: 'Famous Malls',
+    subtitle: 'Popular malls across Hyd & Secunderabad',
+    items: [
+      'Sarath City Capital Mall (Kondapur)',
+      'Inorbit Mall (Madhapur)',
+      'Nexus Hyderabad Mall (Kukatpally)',
+      'GVK One Mall (Banjara Hills)',
+      'City Center Mall (Banjara Hills)',
+      'Next Galleria Mall (Panjagutta)',
+      'Central Mall (Panjagutta)',
+      'Lulu Mall (Kukatpally)',
+      'DSL Virtue Mall (Uppal)',
+      'Ashoka One Mall (Secunderabad)',
+      'GSM Mall (Miyapur)',
+      'Aparna Neo Mall (Nallagandla)',
+      'Mantra Mall (Attapur)',
+      'Asian M Cube Mall (Attapur)',
+      'Prasads Multiplex (Necklace Road)',
+      'Alcazar Mall (Jubilee Hills)',
+      'Hyderabad Next Galleria (Hitech City)',
+    ],
+  },
+  {
+    id: 'transit',
+    title: 'Bus Stands & Metro Hubs',
+    subtitle: 'JBS, MGBS, Paradise & interchanges',
+    items: [
+      'JBS Bus Stand',
+      'MGBS Bus Stand',
+      'Paradise Metro / Junction',
+      'Ameerpet Metro Interchange',
+      'Miyapur Metro Station',
+      'Uppal X Roads / Metro',
+      'LB Nagar Metro / Ring Road',
+      'Raidurg / Mindspace Metro',
+    ],
+  },
+  {
+    id: 'landmarks',
+    title: 'Famous City Spots & Areas',
+    subtitle: 'Lakes, landmarks & popular localities',
+    items: [
+      'Hussain Sagar Lake / Tank Bund',
+      'Charminar / Old City',
+      'Golconda Fort',
+      'HITEC City / Cyber Towers',
+      'Gachibowli / Financial District',
+      'Kukatpally (KPHB)',
+      'Banjara Hills',
+      'Jubilee Hills',
+      'Madhapur / Durgam Cheruvu',
+      'Begumpet',
+      'ECIL / AS Rao Nagar',
+      'Sainikpuri',
+      'Alwal',
+      'Shamirpet',
+    ],
+  },
+] as const;
+
 export const PRESET_LOCATIONS = [
-  'BPHC Campus (Main Gate)',
-  'RGIA Airport (Shamshabad)',
-  'Secunderabad Railway Station (SC)',
-  'Cherlapally Railway Station (CHZ)',
-  'Kacheguda Railway Station (KCG)',
-  'Nampally / Hyderabad Deccan (HYB)',
-  'Lingampally Railway Station (LPI)',
-  'JBS Bus Stand',
-  'MGBS Bus Stand',
+  ...QUICK_LOCATIONS.map((q) => q.value),
+  ...LOCATION_CATEGORIES.flatMap((cat) => cat.items),
 ] as const;
 
 export const CUSTOM_LOCATION_OPTION = '__custom__';
