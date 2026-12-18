@@ -31,13 +31,17 @@ self.addEventListener('push', (event) => {
 
   const title =
     typeof payload.title === 'string' && payload.title.trim()
-      ? payload.title.trim()
+      ? payload.title.trim().slice(0, 120)
       : 'BPHC Cab Pool';
   const body =
     typeof payload.body === 'string' && payload.body.trim()
-      ? payload.body.trim()
+      ? payload.body.trim().slice(0, 240)
       : 'You have a new cab pool update.';
   const url = sanitizeNotificationUrl(payload.url);
+  const tag =
+    typeof payload.tag === 'string' && payload.tag.trim()
+      ? payload.tag.trim().slice(0, 80)
+      : 'bphc-cab-pool-alert';
 
   // Always wrap showNotification inside event.waitUntil for iOS Safari Web Push compliance
   event.waitUntil(
@@ -46,7 +50,7 @@ self.addEventListener('push', (event) => {
       icon: DEFAULT_ICON,
       badge: DEFAULT_ICON,
       data: { url },
-      tag: typeof payload.tag === 'string' ? payload.tag : 'bphc-cab-pool-alert',
+      tag,
       renotify: true,
     })
   );

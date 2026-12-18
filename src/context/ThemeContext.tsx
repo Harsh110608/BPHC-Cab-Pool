@@ -33,7 +33,7 @@ function applyThemeToDocument(mode: ThemeMode) {
 
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (meta) {
-    meta.content = mode === 'dark' ? '#0E1512' : '#EBF2EC';
+    meta.content = mode === 'dark' ? '#0D1210' : '#EBF2EC';
   }
 }
 

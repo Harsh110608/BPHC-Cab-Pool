@@ -397,8 +397,8 @@ export function PostRideView({
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#2D3430] dark:text-[#E8EFEA]">Post a Ride</h1>
-        <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+        <h1 className="text-2xl font-bold tracking-tight text-[#2D3430] dark:text-[#EEF3EF]">Post a Ride</h1>
+        <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
           Share your cab plan with verified BPHC students • Max 3 active upcoming rides
         </p>
       </div>
@@ -406,17 +406,17 @@ export function PostRideView({
       {successMessage && (
         <div
           role="status"
-          className="rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4] dark:border-[#2F4639] dark:bg-[#1E2E26] p-4 text-sm text-[#3A5442] dark:text-[#98BE9F] space-y-2.5"
+          className="rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#232D29] p-4 text-sm text-[#3A5442] dark:text-[#A8CEB4] space-y-2.5"
         >
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-[#46604E] dark:text-[#7EA88B] mt-0.5" aria-hidden="true" />
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
             <p className="font-medium">{successMessage}</p>
           </div>
           <div className="flex flex-wrap gap-2 pl-7">
             <button
               type="button"
               onClick={onGoToMyRides}
-              className="min-h-10 rounded-xl bg-[#46604E] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
+              className="min-h-10 rounded-xl bg-[#46604E] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
             >
               View in My Rides
             </button>
@@ -425,7 +425,7 @@ export function PostRideView({
       )}
 
       {successMessage && (
-        <div className="rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4]/80 dark:border-[#2F4639] dark:bg-[#1A2620] px-4 py-2.5 text-xs text-[#3A5442] dark:text-[#98BE9F]">
+        <div className="rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4]/80 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#1F2629] px-4 py-2.5 text-xs text-[#3A5442] dark:text-[#A8CEB4]">
           Tip: You can enable instant push notifications anytime in Settings.
         </div>
       )}
@@ -457,13 +457,13 @@ export function PostRideView({
         ref={formRef}
         onSubmit={(e) => void handleSubmit(e)}
         noValidate
-        className="rounded-3xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[#25362E] dark:bg-[#151F1B] p-5 sm:p-7 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] space-y-6"
+        className="rounded-3xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.16)] dark:bg-[#181D20] p-5 sm:p-7 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] space-y-6"
       >
         {/* Section 1: Route with Growing Vine Path */}
         <section aria-labelledby="section-route" className="space-y-4">
           <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
-            <h2 id="section-route" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#9EB0A4]">
+            <MapPin className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+            <h2 id="section-route" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
               1. Route
             </h2>
           </div>
@@ -479,13 +479,13 @@ export function PostRideView({
                     <span
                       className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
                         resolvedOrigin
-                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#151F1B]'
-                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#151F1B]'
+                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#181D20]'
+                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#181D20]'
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
-                          resolvedOrigin ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4E745B]'
+                          resolvedOrigin ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4C8261]'
                         }`}
                       />
                     </span>
@@ -496,7 +496,7 @@ export function PostRideView({
                         ? 'border-[#46604E] dark:border-[#7EA88B]'
                         : resolvedOrigin || resolvedDestination
                           ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                          : 'border-[#6D8B74]/40 dark:border-[#2B3D34]'
+                          : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
                     }`}
                   />
                 </div>
@@ -531,7 +531,7 @@ export function PostRideView({
                       ? 'border-[#46604E] dark:border-[#7EA88B]'
                       : resolvedOrigin || resolvedDestination
                         ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                        : 'border-[#6D8B74]/40 dark:border-[#2B3D34]'
+                        : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
                   }`}
                 />
               </div>
@@ -540,10 +540,10 @@ export function PostRideView({
                   type="button"
                   onClick={handleSwapLocations}
                   aria-label="Swap origin and destination"
-                  className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[#2F4639] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer"
+                  className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
                 >
                   <ArrowLeftRight
-                    className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B] transition-transform duration-300 ease-out ${
+                    className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899] transition-transform duration-300 ease-out ${
                       swapRotated ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
@@ -565,20 +565,20 @@ export function PostRideView({
                         ? 'border-[#46604E] dark:border-[#7EA88B]'
                         : resolvedOrigin || resolvedDestination
                           ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                          : 'border-[#6D8B74]/40 dark:border-[#2B3D34]'
+                          : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
                     }`}
                   />
                   <div className="h-12 flex items-center justify-center relative z-10">
                     <span
                       className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
                         resolvedDestination
-                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#151F1B]'
-                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#151F1B]'
+                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#181D20]'
+                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#181D20]'
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
-                          resolvedDestination ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4E745B]'
+                          resolvedDestination ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4C8261]'
                         }`}
                       />
                     </span>
@@ -615,13 +615,13 @@ export function PostRideView({
           )}
         </section>
 
-        <hr className="border-[rgba(71,95,78,0.12)] dark:border-[#25362E]" />
+        <hr className="border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.16)]" />
 
         {/* Section 2: Schedule */}
         <section aria-labelledby="section-schedule" className="space-y-4">
           <div className="flex items-center gap-2">
-            <CalendarClock className="h-4 w-4 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
-            <h2 id="section-schedule" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#9EB0A4]">
+            <CalendarClock className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+            <h2 id="section-schedule" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
               2. Schedule (IST)
             </h2>
           </div>
@@ -639,7 +639,7 @@ export function PostRideView({
                 min={todayIst}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA]"
+                className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
               />
               {submitAttempted && !date && (
                 <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Departure date is required.</p>
@@ -657,7 +657,7 @@ export function PostRideView({
                 required
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
-                className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA]"
+                className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
               />
               {submitAttempted && !time && (
                 <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Departure time is required.</p>
@@ -678,8 +678,8 @@ export function PostRideView({
                     onClick={() => setFlexibilityMins(opt.value)}
                     className={`min-h-11 rounded-xl border px-2 py-2 text-xs sm:text-sm font-semibold transition duration-200 active:scale-[0.98] cursor-pointer ${
                       active
-                        ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#1E2E26] dark:text-[#98BE9F]'
-                        : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/50 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
+                        ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                        : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/50 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
                     }`}
                   >
                     {opt.label}
@@ -690,13 +690,13 @@ export function PostRideView({
           </fieldset>
         </section>
 
-        <hr className="border-[rgba(71,95,78,0.12)] dark:border-[#25362E]" />
+        <hr className="border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.16)]" />
 
         {/* Section 3: Ride Preferences */}
         <section aria-labelledby="section-prefs" className="space-y-4">
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
-            <h2 id="section-prefs" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#9EB0A4]">
+            <Users className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+            <h2 id="section-prefs" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
               3. Ride Preferences
             </h2>
           </div>
@@ -705,7 +705,7 @@ export function PostRideView({
             <legend className="text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
               Co-travelers Needed
             </legend>
-            <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+            <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
               How many people do you want to split the cab with?
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -719,8 +719,8 @@ export function PostRideView({
                     onClick={() => setCoTravelers(opt.value)}
                     className={`min-h-11 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold transition duration-200 active:scale-[0.98] cursor-pointer ${
                       active
-                        ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#1E2E26] dark:text-[#98BE9F]'
-                        : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/50 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
+                        ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                        : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/50 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
                     }`}
                   >
                     {opt.label}
@@ -745,8 +745,8 @@ export function PostRideView({
                     onClick={() => setGenderPref(pref)}
                     className={`min-h-11 rounded-xl border px-3.5 py-2 text-xs sm:text-sm font-semibold transition duration-200 active:scale-[0.98] cursor-pointer ${
                       active
-                        ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#1E2E26] dark:text-[#98BE9F]'
-                        : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/50 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
+                        ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                        : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/50 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
                     }`}
                   >
                     {pref}
@@ -757,13 +757,13 @@ export function PostRideView({
           </fieldset>
         </section>
 
-        <hr className="border-[rgba(71,95,78,0.12)] dark:border-[#25362E]" />
+        <hr className="border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.16)]" />
 
         {/* Section 4: Ride Details & Privacy */}
         <section aria-labelledby="section-details" className="space-y-4">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
-            <h2 id="section-details" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#9EB0A4]">
+            <ShieldCheck className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+            <h2 id="section-details" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
               4. Ride Details &amp; Privacy
             </h2>
           </div>
@@ -782,7 +782,7 @@ export function PostRideView({
               autoComplete="given-name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA]"
+              className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
             />
           </div>
 
@@ -791,7 +791,7 @@ export function PostRideView({
               <label htmlFor="post-notes" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
                 Notes (optional)
               </label>
-              <span className="text-xs text-[#5E6B63] dark:text-[#8EA195]">{notes.length}/200</span>
+              <span className="text-xs text-[#5E6B63] dark:text-[#9BA8A0]">{notes.length}/200</span>
             </div>
             <textarea
               id="post-notes"
@@ -801,16 +801,16 @@ export function PostRideView({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="e.g., Flight AI 542 lands at 5:30 PM, 2 trolley bags"
-              className="w-full rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] placeholder:text-[#5E6B63]/65 shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195]"
+              className="w-full rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] placeholder:text-[#5E6B63]/65 shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:placeholder:text-[#8EA195]"
             />
           </div>
 
-          <div className="rounded-2xl border border-[#C6DBC9] bg-[#F1F5F2] dark:border-[#2F4639] dark:bg-[#1A2620] p-4 text-xs text-[#3A5442] dark:text-[#98BE9F] space-y-1.5">
-            <div className="flex items-center gap-2 font-bold text-[#2D3430] dark:text-[#E8EFEA]">
-              <MessageSquareLock className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+          <div className="rounded-2xl border border-[#C6DBC9] bg-[#F1F5F2] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#1F2629] p-4 text-xs text-[#3A5442] dark:text-[#A8CEB4] space-y-1.5">
+            <div className="flex items-center gap-2 font-bold text-[#2D3430] dark:text-[#EEF3EF]">
+              <MessageSquareLock className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
               <span>Zero phone numbers stored</span>
             </div>
-            <p className="text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
+            <p className="text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed">
               Interested students send a join request with their verified BITS ID. You choose whether to accept and open a private 1-on-1 chat (auto-deleted 2 hours after departure).
             </p>
           </div>
@@ -819,7 +819,7 @@ export function PostRideView({
         <button
           type="submit"
           disabled={submitting}
-          className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-3 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-3 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
         >
           {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {submitting ? 'Checking matching rides...' : 'Post Ride'}
@@ -831,7 +831,7 @@ export function PostRideView({
         ref={matchDialogRef}
         aria-labelledby="match-modal-title"
         onClose={closeMatchModal}
-        className="m-auto w-[calc(100%-1.5rem)] max-w-xl max-h-[86dvh] rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] p-5 sm:p-6 text-[#2D3430] shadow-2xl overflow-y-auto"
+        className="m-auto w-[calc(100%-1.5rem)] max-w-xl max-h-[86dvh] rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF] p-5 sm:p-6 text-[#2D3430] shadow-2xl overflow-y-auto"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -839,10 +839,10 @@ export function PostRideView({
               <Sparkles className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 id="match-modal-title" className="text-lg font-bold text-[#2D3430] dark:text-[#E8EFEA]">
+              <h1 id="match-modal-title" className="text-lg font-bold text-[#2D3430] dark:text-[#EEF3EF]">
                 Matching Ride(s) Already Available!
               </h1>
-              <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+              <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
                 Save time and split an existing cab within ±2 hours of your route.
               </p>
             </div>
@@ -852,7 +852,7 @@ export function PostRideView({
             type="button"
             aria-label="Close matching rides dialog"
             onClick={closeMatchModal}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#9EB0A4] dark:hover:bg-[#24362E] cursor-pointer"
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -880,17 +880,17 @@ export function PostRideView({
             return (
               <li
                 key={ride.id}
-                className="rounded-2xl border border-[rgba(71,95,78,0.14)] bg-[#F1F5F2] dark:border-[#25362E] dark:bg-[#1A2620] p-4 space-y-3"
+                className="rounded-2xl border border-[rgba(71,95,78,0.14)] bg-[#F1F5F2] dark:border-[rgba(169,201,179,0.16)] dark:bg-[#1F2629] p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-[#2D3430] dark:text-[#E8EFEA]">{ride.display_name}</span>
-                    <span className="rounded-full bg-[#E1ECE4] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:border-[#2F4639] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] dark:text-[#98BE9F]">
+                    <span className="text-sm font-bold text-[#2D3430] dark:text-[#EEF3EF]">{ride.display_name}</span>
+                    <span className="rounded-full bg-[#E1ECE4] border border-[#C6DBC9] dark:bg-[#232D29] dark:border-[rgba(169,201,179,0.2)] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
                       {posterYear.yearLabel}
                     </span>
                     {isSameYear && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
-                        <Sparkles className="h-3 w-3 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#232D29] dark:text-[#A8CEB4] dark:border-[rgba(169,201,179,0.2)]">
+                        <Sparkles className="h-3 w-3 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                         Same Year
                       </span>
                     )}
@@ -898,16 +898,16 @@ export function PostRideView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8F7F4] border border-[rgba(71,95,78,0.14)] dark:bg-[#151F1B] dark:border-[#25362E] px-3 py-1 font-semibold text-[#2D3430] dark:text-[#E8EFEA]">
-                    <Calendar className="h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8F7F4] border border-[rgba(71,95,78,0.14)] dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)] px-3 py-1 font-semibold text-[#2D3430] dark:text-[#EEF3EF]">
+                    <Calendar className="h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                     {formatIstDateTime(ride.departure_time)}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F8F7F4] border border-[rgba(71,95,78,0.14)] dark:bg-[#151F1B] dark:border-[#25362E] px-2.5 py-1 text-[#5E6B63] dark:text-[#9EB0A4]">
-                    <Clock className="h-3 w-3 text-[#6D8B74] dark:text-[#7EA88B]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F8F7F4] border border-[rgba(71,95,78,0.14)] dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)] px-2.5 py-1 text-[#5E6B63] dark:text-[#A5B3AA]">
+                    <Clock className="h-3 w-3 text-[#6D8B74] dark:text-[#88B899]" aria-hidden="true" />
                     {formatFlexibilityBadge(ride.flexibility_mins)}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-1 font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
-                    <Users className="h-3 w-3 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-1 font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#232D29] dark:text-[#A8CEB4] dark:border-[rgba(169,201,179,0.2)]">
+                    <Users className="h-3 w-3 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                     {formatCoTravelersLabel(ride.seats_available)}
                   </span>
                   {ride.gender_pref !== 'Any' && (
@@ -919,7 +919,7 @@ export function PostRideView({
                 </div>
 
                 {ride.notes && (
-                  <p className="rounded-xl bg-[#F8F7F4] border border-[rgba(71,95,78,0.12)] dark:bg-[#151F1B] dark:border-[#25362E] px-3 py-2 text-xs text-[#333A42] dark:text-[#C8D6CD]">
+                  <p className="rounded-xl bg-[#F8F7F4] border border-[rgba(71,95,78,0.12)] dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)] px-3 py-2 text-xs text-[#333A42] dark:text-[#C8D6CD]">
                     {ride.notes}
                   </p>
                 )}
@@ -934,13 +934,13 @@ export function PostRideView({
                         setMatchIntroNotes((prev) => ({ ...prev, [ride.id]: e.target.value }))
                       }
                       placeholder="Optional note (e.g., 1 person, 1 bag, ready at gate)"
-                      className="w-full min-h-10 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3 py-1.5 text-xs text-[#2D3430] placeholder:text-[#5E6B63]/65 focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195]"
+                      className="w-full min-h-10 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3 py-1.5 text-xs text-[#2D3430] placeholder:text-[#5E6B63]/65 focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:placeholder:text-[#8EA195]"
                     />
                     <button
                       type="button"
                       disabled={requestingMatchId === ride.id}
                       onClick={() => void handleRequestMatchingRide(ride)}
-                      className="min-h-11 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#46604E] px-4 py-2 text-xs font-semibold text-white shadow-xs transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] disabled:opacity-60 cursor-pointer"
+                      className="min-h-11 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#46604E] px-4 py-2 text-xs font-semibold text-white shadow-xs transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 cursor-pointer"
                     >
                       {requestingMatchId === ride.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -965,7 +965,7 @@ export function PostRideView({
                         departureTimeIso: ride.departure_time,
                       });
                     }}
-                    className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[#6D8B74] px-4 py-2 text-xs font-semibold text-white shadow-xs transition duration-200 hover:bg-[#5B7862] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
+                    className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[#6D8B74] px-4 py-2 text-xs font-semibold text-white shadow-xs transition duration-200 hover:bg-[#5B7862] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
                   >
                     <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                     Accepted — Open Chat
@@ -981,19 +981,19 @@ export function PostRideView({
           })}
         </ul>
 
-        <div className="mt-6 flex flex-wrap justify-end gap-2.5 border-t border-[rgba(71,95,78,0.14)] dark:border-[#25362E] pt-4">
+        <div className="mt-6 flex flex-wrap justify-end gap-2.5 border-t border-[rgba(71,95,78,0.14)] dark:border-[rgba(169,201,179,0.16)] pt-4">
           <button
             type="button"
             autoFocus
             onClick={closeMatchModal}
-            className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer"
+            className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
           >
             Go Back &amp; Edit
           </button>
           <button
             type="button"
             onClick={() => void handlePostAnyway()}
-            className="min-h-11 rounded-xl bg-[#46604E] px-5 py-2 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
+            className="min-h-11 rounded-xl bg-[#46604E] px-5 py-2 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
           >
             Post My Ride Anyway
           </button>

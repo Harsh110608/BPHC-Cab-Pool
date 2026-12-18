@@ -17,7 +17,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { TinyLeafIcon } from './BotanicalDecor';
 import { useRideFilters, type RideFiltersState } from '../context/FiltersContext';
 import { computeAcademicYearInfo } from '../lib/academicYear';
 import {
@@ -417,8 +416,8 @@ export function FindRidesView({
           className="flex items-center justify-center overflow-hidden transition-all duration-150"
           style={{ height: `${Math.round(pullDistance * 0.55)}px` }}
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6DBC9] bg-[#E1ECE4] dark:border-[#2F4639] dark:bg-[#1E2E26] px-3 py-1 text-[11px] font-semibold text-[#3A5442] dark:text-[#98BE9F]">
-            <TinyLeafIcon className={`h-3 w-3 ${pullDistance >= 52 ? 'animate-leaf-bloom' : ''}`} />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6DBC9] bg-[#E1ECE4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3 py-1 text-[11px] font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
+            <RefreshCw className={`h-3 w-3 ${pullDistance >= 52 ? 'animate-spin' : ''}`} aria-hidden="true" />
             {pullDistance >= 52 ? 'Release to refresh rides' : 'Pull down to refresh'}
           </span>
         </div>
@@ -427,10 +426,10 @@ export function FindRidesView({
       {/* Page Header + Refresh Pill with Unfurling Leaf Bud (Matches Mockup) */}
       <div className="space-y-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#2D3430] dark:text-[#E8EFEA]">
+          <h1 className="text-2xl font-bold tracking-tight text-[#2D3430] dark:text-[#EEF3EF]">
             Find a Ride
           </h1>
-          <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4] mt-0.5">
+          <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA] mt-0.5">
             Showing verified open rides • IST (Asia/Kolkata)
           </p>
         </div>
@@ -439,20 +438,15 @@ export function FindRidesView({
           type="button"
           onClick={triggerRefreshWithBloom}
           disabled={loading}
-          className="botanical-btn relative inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-3.5 py-2 text-xs font-semibold text-[#2D3430] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] dark:hover:bg-[#1C2A24] disabled:opacity-60 cursor-pointer"
+          className="botanical-btn inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-3.5 py-2 text-xs font-semibold text-[#2D3430] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF] dark:hover:bg-[#222926] disabled:opacity-60 cursor-pointer"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 text-[#5E6B63] dark:text-[#7EA88B] transition-transform duration-500 ${
+            className={`h-3.5 w-3.5 text-[#5E6B63] dark:text-[#88B899] transition-transform duration-500 ${
               loading ? 'animate-spin' : blooming ? 'rotate-180' : ''
             }`}
             aria-hidden="true"
           />
           <span>Refresh</span>
-          <TinyLeafIcon
-            className={`h-3.5 w-3.5 absolute -top-2 -right-2 text-[#46604E] dark:text-[#7EA88B] ${
-              blooming ? 'animate-leaf-bloom' : ''
-            }`}
-          />
         </button>
       </div>
 
@@ -461,17 +455,17 @@ export function FindRidesView({
         <form
           onSubmit={handleApplyFilters}
           aria-labelledby="filter-heading"
-          className="rounded-3xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[#25362E] dark:bg-[#151F1B] p-5 sm:p-6 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] space-y-4"
+          className="rounded-3xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.16)] dark:bg-[#181D20] p-5 sm:p-6 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] space-y-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 id="filter-heading" className="text-sm font-bold text-[#2D3430] dark:text-[#E8EFEA]">
+            <h2 id="filter-heading" className="text-sm font-bold text-[#2D3430] dark:text-[#EEF3EF]">
               Search &amp; Filters
             </h2>
             {hasAnyActiveFilter && (
               <button
                 type="button"
                 onClick={handleClearFilters}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#5E6B63] transition hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1E2E26] dark:hover:text-[#E8EFEA] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[#5E6B63] transition hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#1E2E26] dark:hover:text-[#E8EFEA] cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 Reset
@@ -491,13 +485,13 @@ export function FindRidesView({
                     <span
                       className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
                         originFilled
-                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#151F1B]'
-                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#151F1B]'
+                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#181D20]'
+                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#181D20]'
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
-                          originFilled ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4E745B]'
+                          originFilled ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4C8261]'
                         }`}
                       />
                     </span>
@@ -508,7 +502,7 @@ export function FindRidesView({
                         ? 'border-[#46604E] dark:border-[#7EA88B]'
                         : originFilled || destinationFilled
                           ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                          : 'border-[#6D8B74]/40 dark:border-[#2B3D34]'
+                          : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
                     }`}
                   />
                 </div>
@@ -541,7 +535,7 @@ export function FindRidesView({
                       ? 'border-[#46604E] dark:border-[#7EA88B]'
                       : originFilled || destinationFilled
                         ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                        : 'border-[#6D8B74]/40 dark:border-[#2B3D34]'
+                        : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
                   }`}
                 />
               </div>
@@ -550,10 +544,10 @@ export function FindRidesView({
                   type="button"
                   onClick={handleSwapLocations}
                   aria-label="Swap origin and destination"
-                  className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[#2F4639] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer"
+                  className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
                 >
                   <ArrowLeftRight
-                    className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B] transition-transform duration-300 ease-out ${
+                    className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899] transition-transform duration-300 ease-out ${
                       swapRotated ? 'rotate-180' : ''
                     }`}
                     aria-hidden="true"
@@ -575,20 +569,20 @@ export function FindRidesView({
                         ? 'border-[#46604E] dark:border-[#7EA88B]'
                         : originFilled || destinationFilled
                           ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                          : 'border-[#6D8B74]/40 dark:border-[#2B3D34]'
+                          : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
                     }`}
                   />
                   <div className="h-12 flex items-center justify-center relative z-10">
                     <span
                       className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
                         destinationFilled
-                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#151F1B]'
-                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#151F1B]'
+                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#181D20]'
+                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#181D20]'
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
-                          destinationFilled ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4E745B]'
+                          destinationFilled ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4C8261]'
                         }`}
                       />
                     </span>
@@ -631,7 +625,7 @@ export function FindRidesView({
                 min={todayIst}
                 value={filters.date}
                 onChange={(e) => setFilters((prev) => ({ ...prev, date: e.target.value }))}
-                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA]"
+                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
               />
             </div>
 
@@ -645,7 +639,7 @@ export function FindRidesView({
                 type="time"
                 value={filters.targetTime}
                 onChange={(e) => setFilters((prev) => ({ ...prev, targetTime: e.target.value }))}
-                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA]"
+                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
               />
             </div>
 
@@ -663,10 +657,10 @@ export function FindRidesView({
                     timeWindow: e.target.value as TimeWindowOption,
                   }))
                 }
-                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA]"
+                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
               >
                 {TIME_WINDOW_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value} className="dark:bg-[#151F1B]">
+                  <option key={opt.value} value={opt.value} className="dark:bg-[#181D20]">
                     {opt.label}
                   </option>
                 ))}
@@ -676,7 +670,7 @@ export function FindRidesView({
 
           <button
             type="submit"
-            className="botanical-btn w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#3A5141] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
+            className="botanical-btn w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
             Find Available Rides
@@ -687,7 +681,7 @@ export function FindRidesView({
       {/* Compact Preference + Sort Controls Outside Card (Keeps Search Card Clean & Airy) */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[#5E6B63] dark:text-[#9EB0A4]">
+          <span className="text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
             {loading
               ? 'Searching rides...'
               : `${totalCount} open ${totalCount === 1 ? 'ride' : 'rides'}`}
@@ -696,7 +690,7 @@ export function FindRidesView({
           <div
             role="group"
             aria-label="Gender preference filter"
-            className="inline-flex items-center rounded-xl bg-[#F8F7F4] p-0.5 border border-[rgba(71,95,78,0.14)] shadow-2xs dark:bg-[#151F1B] dark:border-[#25362E]"
+            className="inline-flex items-center rounded-xl bg-[#F8F7F4] p-0.5 border border-[rgba(71,95,78,0.14)] shadow-2xs dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)]"
           >
             {(
               [
@@ -718,8 +712,8 @@ export function FindRidesView({
                   }}
                   className={`botanical-btn min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
                     active
-                      ? 'bg-[#E1ECE4] text-[#3A5442] dark:bg-[#1E2E26] dark:text-[#98BE9F]'
-                      : 'text-[#5E6B63] hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:text-[#E8EFEA]'
+                      ? 'bg-[#E1ECE4] text-[#3A5442] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                      : 'text-[#5E6B63] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:text-[#E8EFEA]'
                   }`}
                 >
                   {opt.label}
@@ -732,7 +726,7 @@ export function FindRidesView({
         <div
           role="group"
           aria-label="Sort rides"
-          className="inline-flex items-center rounded-xl bg-[#F8F7F4] p-0.5 border border-[rgba(71,95,78,0.14)] shadow-2xs dark:bg-[#151F1B] dark:border-[#25362E]"
+          className="inline-flex items-center rounded-xl bg-[#F8F7F4] p-0.5 border border-[rgba(71,95,78,0.14)] shadow-2xs dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)]"
         >
           {(
             [
@@ -749,8 +743,8 @@ export function FindRidesView({
                 onClick={() => handleSortChange(opt.value)}
                 className={`botanical-btn min-h-8 rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
                   active
-                    ? 'bg-[#46604E] text-white shadow-2xs dark:bg-[#4E745B]'
-                    : 'text-[#5E6B63] hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:text-[#E8EFEA]'
+                    ? 'bg-[#46604E] text-white shadow-2xs dark:bg-[#4C8261]'
+                    : 'text-[#5E6B63] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:text-[#E8EFEA]'
                 }`}
               >
                 {opt.label}
@@ -761,7 +755,7 @@ export function FindRidesView({
       </div>
 
       {justSentRequest && (
-        <div className="rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4]/80 dark:border-[#2F4639] dark:bg-[#1A2620] px-4 py-2.5 text-xs text-[#3A5442] dark:text-[#98BE9F]">
+        <div className="rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4]/80 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#1F2629] px-4 py-2.5 text-xs text-[#3A5442] dark:text-[#A8CEB4]">
           Tip: You can manage push alerts anytime from the Settings icon in the top bar.
         </div>
       )}
@@ -781,32 +775,32 @@ export function FindRidesView({
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="rounded-3xl border border-[rgba(71,95,78,0.12)] bg-[#F8F7F4]/90 dark:border-[#25362E] dark:bg-[#151F1B]/90 p-5 space-y-3 animate-pulse"
+              className="rounded-3xl border border-[rgba(71,95,78,0.12)] bg-[#F8F7F4]/90 dark:border-[rgba(169,201,179,0.16)] dark:bg-[#181D20]/90 p-5 space-y-3 animate-pulse"
             >
               <div className="flex items-center gap-2">
-                <div className="h-4 w-32 rounded-full bg-[#E1ECE4] dark:bg-[#1E2E26]" />
-                <div className="h-5 w-16 rounded-full bg-[#E1ECE4]/70 dark:bg-[#1C2A24]" />
+                <div className="h-4 w-32 rounded-full bg-[#E1ECE4] dark:bg-[#232D29]" />
+                <div className="h-5 w-16 rounded-full bg-[#E1ECE4]/70 dark:bg-[#222926]" />
               </div>
-              <div className="h-14 rounded-2xl bg-[#F1F5F2] dark:bg-[#1A2620]" />
+              <div className="h-14 rounded-2xl bg-[#F1F5F2] dark:bg-[#1F2629]" />
               <div className="flex gap-2">
-                <div className="h-7 w-28 rounded-full bg-[#E1ECE4]/80 dark:bg-[#1E2E26]" />
-                <div className="h-7 w-24 rounded-full bg-[#E1ECE4]/60 dark:bg-[#1C2A24]" />
+                <div className="h-7 w-28 rounded-full bg-[#E1ECE4]/80 dark:bg-[#232D29]" />
+                <div className="h-7 w-24 rounded-full bg-[#E1ECE4]/60 dark:bg-[#222926]" />
               </div>
             </div>
           ))}
         </div>
       ) : rides.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-[rgba(71,95,78,0.28)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] p-8 text-center">
-          <p className="text-base font-semibold text-[#2D3430] dark:text-[#E8EFEA]">
+        <div className="rounded-3xl border border-dashed border-[rgba(71,95,78,0.28)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] p-8 text-center">
+          <p className="text-base font-semibold text-[#2D3430] dark:text-[#EEF3EF]">
             No matching open rides right now
           </p>
-          <p className="mt-1 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+          <p className="mt-1 text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
             Post your own ride so batchmates heading the same way can send you a join request.
           </p>
           <button
             type="button"
             onClick={onPostRideClick}
-            className="mt-4 min-h-11 inline-flex items-center justify-center rounded-xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
+            className="mt-4 min-h-11 inline-flex items-center justify-center rounded-xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
           >
             Post a Ride
           </button>
@@ -828,27 +822,27 @@ export function FindRidesView({
               return (
                 <li
                   key={ride.id}
-                  className="rounded-3xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[#25362E] dark:bg-[#151F1B] p-5 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] transition duration-200 hover:shadow-[0_12px_28px_-8px_rgba(45,52,48,0.12)] space-y-4"
+                  className="rounded-3xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.16)] dark:bg-[#181D20] p-5 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] transition duration-200 hover:shadow-[0_12px_28px_-8px_rgba(45,52,48,0.12)] space-y-4"
                 >
                   {/* Header: Poster + Year Badges + Report Flag */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-[#2D3430] dark:text-[#E8EFEA]">
+                      <span className="text-sm font-bold text-[#2D3430] dark:text-[#EEF3EF]">
                         {ride.display_name}
                       </span>
-                      <span className="inline-flex items-center rounded-full bg-[#E1ECE4] dark:bg-[#1E2E26] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] dark:text-[#98BE9F]">
+                      <span className="inline-flex items-center rounded-full bg-[#E1ECE4] dark:bg-[#232D29] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
                         {posterYear.yearLabel}
                       </span>
                       {isSameYear && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
-                          <Sparkles className="h-3 w-3 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#232D29] dark:text-[#A8CEB4] dark:border-[rgba(169,201,179,0.2)]">
+                          <Sparkles className="h-3 w-3 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                           Same Year
                         </span>
                       )}
                     </div>
 
                     {isOwner ? (
-                      <span className="inline-flex items-center rounded-full bg-[#E1ECE4] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
+                      <span className="inline-flex items-center rounded-full bg-[#E1ECE4] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#232D29] dark:text-[#A8CEB4] dark:border-[rgba(169,201,179,0.2)]">
                         Your ride
                       </span>
                     ) : isReported ? (
@@ -861,7 +855,7 @@ export function FindRidesView({
                         type="button"
                         onClick={() => openReportModal(ride)}
                         aria-label={`Report ride by ${ride.display_name}`}
-                        className="min-h-9 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#5E6B63] transition hover:bg-[#F9EBE9] hover:text-[#B8544E] dark:text-[#8EA195] dark:hover:bg-[rgba(200,90,83,0.14)] dark:hover:text-[#E08983] cursor-pointer"
+                        className="min-h-9 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#5E6B63] transition hover:bg-[#F9EBE9] hover:text-[#B8544E] dark:text-[#9BA8A0] dark:hover:bg-[rgba(200,90,83,0.14)] dark:hover:text-[#E08983] cursor-pointer"
                       >
                         <Flag className="h-3.5 w-3.5 text-[#B8544E] dark:text-[#E08983]" aria-hidden="true" />
                         <span>Report</span>
@@ -870,9 +864,9 @@ export function FindRidesView({
                   </div>
 
                   {/* Clean Inline Route Typography (No Extra Nested Box) */}
-                  <p className="text-base font-bold text-[#2D3430] dark:text-[#E8EFEA] leading-snug break-words">
+                  <p className="text-base font-bold text-[#2D3430] dark:text-[#EEF3EF] leading-snug break-words">
                     {ride.origin}{' '}
-                    <span className="text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true">
+                    <span className="text-[#46604E] dark:text-[#88B899]" aria-hidden="true">
                       →
                     </span>{' '}
                     {ride.destination}
@@ -880,18 +874,18 @@ export function FindRidesView({
 
                   {/* Badges */}
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F2] dark:bg-[#1C2A24] px-3 py-1 font-semibold text-[#2D3430] dark:text-[#E8EFEA]">
-                      <Calendar className="h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F1F5F2] dark:bg-[#222926] px-3 py-1 font-semibold text-[#2D3430] dark:text-[#EEF3EF]">
+                      <Calendar className="h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                       {formatIstDateTime(ride.departure_time)}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F2] dark:bg-[#1C2A24] px-2.5 py-1 font-medium text-[#5E6B63] dark:text-[#9EB0A4]">
-                      <Clock className="h-3.5 w-3.5 text-[#6D8B74] dark:text-[#7EA88B]" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F2] dark:bg-[#222926] px-2.5 py-1 font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
+                      <Clock className="h-3.5 w-3.5 text-[#6D8B74] dark:text-[#88B899]" aria-hidden="true" />
                       {formatFlexibilityBadge(ride.flexibility_mins)}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-1 font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
-                      <Users className="h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-1 font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#232D29] dark:text-[#A8CEB4] dark:border-[rgba(169,201,179,0.2)]">
+                      <Users className="h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                       {formatCoTravelersLabel(ride.seats_available)}
                     </span>
 
@@ -915,7 +909,7 @@ export function FindRidesView({
                       <button
                         type="button"
                         onClick={onManageMyRidesClick}
-                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-xs font-semibold text-[#333A42] transition duration-200 hover:bg-[#E1ECE4]/70 active:scale-[0.98] dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer"
+                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-xs font-semibold text-[#333A42] transition duration-200 hover:bg-[#E1ECE4]/70 active:scale-[0.98] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
                       >
                         Manage in My Rides
                       </button>
@@ -925,7 +919,7 @@ export function FindRidesView({
                       <button
                         type="button"
                         onClick={() => openRequestModal(ride)}
-                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
+                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
                       >
                         <UserPlus className="h-4 w-4" aria-hidden="true" />
                         Request to Join
@@ -941,7 +935,7 @@ export function FindRidesView({
                         type="button"
                         disabled={withdrawingId === existingReq.id}
                         onClick={() => void handleWithdrawRequest(existingReq)}
-                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-3.5 py-2 text-xs font-medium text-[#5E6B63] transition duration-200 hover:bg-[#E1ECE4]/60 active:scale-[0.98] dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#9EB0A4] dark:hover:bg-[#24362E] disabled:opacity-60 cursor-pointer"
+                        className="min-h-11 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-3.5 py-2 text-xs font-medium text-[#5E6B63] transition duration-200 hover:bg-[#E1ECE4]/60 active:scale-[0.98] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] disabled:opacity-60 cursor-pointer"
                       >
                         {withdrawingId === existingReq.id ? 'Withdrawing...' : 'Withdraw'}
                       </button>
@@ -961,7 +955,7 @@ export function FindRidesView({
                             departureTimeIso: ride.departure_time,
                           })
                         }
-                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#6D8B74] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#5B7862] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
+                        className="min-h-12 w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#6D8B74] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#5B7862] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
                       >
                         <MessageCircle className="h-4 w-4" aria-hidden="true" />
                         Accepted — Open Chat
@@ -985,18 +979,18 @@ export function FindRidesView({
                 type="button"
                 disabled={page === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#2D3430] dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#2D3430] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 Previous
               </button>
-              <span className="text-xs font-medium text-[#5E6B63] dark:text-[#9EB0A4]">
+              <span className="text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
                 Page {page + 1} / {totalPages}
               </span>
               <button
                 type="button"
                 disabled={page + 1 >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#2D3430] dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#2D3430] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 Next
               </button>
@@ -1010,15 +1004,15 @@ export function FindRidesView({
         ref={requestDialogRef}
         aria-labelledby="request-modal-title"
         onClose={closeRequestModal}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] p-6 shadow-2xl"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF] p-6 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h1 id="request-modal-title" className="text-lg font-bold text-[#2D3430] dark:text-[#E8EFEA]">
+            <h1 id="request-modal-title" className="text-lg font-bold text-[#2D3430] dark:text-[#EEF3EF]">
               Request to Join Ride
             </h1>
             {requestTargetRide && (
-              <p className="mt-1 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+              <p className="mt-1 text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
                 {requestTargetRide.origin} → {requestTargetRide.destination} •{' '}
                 {formatIstDateTime(requestTargetRide.departure_time)}
               </p>
@@ -1028,7 +1022,7 @@ export function FindRidesView({
             type="button"
             aria-label="Close modal"
             onClick={closeRequestModal}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1C2A24] dark:hover:text-[#E8EFEA] cursor-pointer"
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#1C2A24] dark:hover:text-[#E8EFEA] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -1050,7 +1044,7 @@ export function FindRidesView({
               <label htmlFor="req-intro-note" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
                 Intro Note (optional)
               </label>
-              <span className="text-xs text-[#5E6B63] dark:text-[#8EA195]">{introNote.length}/250</span>
+              <span className="text-xs text-[#5E6B63] dark:text-[#9BA8A0]">{introNote.length}/250</span>
             </div>
             <textarea
               id="req-intro-note"
@@ -1060,9 +1054,9 @@ export function FindRidesView({
               value={introNote}
               onChange={(e) => setIntroNote(e.target.value)}
               placeholder="1 person, 1 suitcase, ready by 4:45 AM"
-              className="w-full rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-sm text-[#2D3430] placeholder:text-[#5E6B63]/65 shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195]"
+              className="w-full rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-sm text-[#2D3430] placeholder:text-[#5E6B63]/65 shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:placeholder:text-[#8EA195]"
             />
-            <p className="text-[11px] text-[#5E6B63] dark:text-[#9EB0A4]">
+            <p className="text-[11px] text-[#5E6B63] dark:text-[#A5B3AA]">
               Your name, year, and BITS email will be shown to the ride poster so they can review and accept.
             </p>
           </div>
@@ -1071,14 +1065,14 @@ export function FindRidesView({
             <button
               type="button"
               onClick={closeRequestModal}
-              className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer"
+              className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={sendingRequest}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[#46604E] px-5 py-2 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] disabled:opacity-60 cursor-pointer"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[#46604E] px-5 py-2 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 cursor-pointer"
             >
               {sendingRequest ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -1096,12 +1090,12 @@ export function FindRidesView({
         ref={reportDialogRef}
         aria-labelledby="report-modal-title"
         onClose={closeReportModal}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] p-6 shadow-2xl"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF] p-6 shadow-2xl"
       >
-        <h1 id="report-modal-title" className="text-lg font-bold text-[#2D3430] dark:text-[#E8EFEA]">
+        <h1 id="report-modal-title" className="text-lg font-bold text-[#2D3430] dark:text-[#EEF3EF]">
           Report this ride?
         </h1>
-        <p className="mt-1.5 text-xs text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
+        <p className="mt-1.5 text-xs text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed">
           Flag suspicious, spam, or inappropriate rides. Rides reported by 2 different students are hidden automatically.
         </p>
 
@@ -1126,7 +1120,7 @@ export function FindRidesView({
               value={reportReason}
               onChange={(e) => setReportReason(e.target.value)}
               placeholder="e.g., Duplicate spam or wrong route"
-              className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2 text-sm text-[#2D3430] placeholder:text-[#5E6B63]/65 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195]"
+              className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2 text-sm text-[#2D3430] placeholder:text-[#5E6B63]/65 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:placeholder:text-[#8EA195]"
             />
           </div>
 
@@ -1135,7 +1129,7 @@ export function FindRidesView({
               type="button"
               autoFocus
               onClick={closeReportModal}
-              className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer"
+              className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
             >
               Cancel
             </button>

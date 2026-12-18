@@ -150,7 +150,7 @@ function AppShell() {
     async function handleSession(nextSession: Session | null) {
       if (!active) return;
 
-      if (nextSession && !isCampusEmail(nextSession.user.email)) {
+      if (nextSession && (nextSession.user.is_anonymous || !isCampusEmail(nextSession.user.email))) {
         await supabase.auth.signOut();
         if (!active) return;
         clearFilters();
@@ -235,8 +235,8 @@ function AppShell() {
   if (!authReady || (session && profileLoading && !profile)) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-4">
-        <div className="rounded-2xl bg-[#F8F7F4] dark:bg-[#151F1B] border border-[rgba(71,95,78,0.14)] dark:border-[#25362E] px-5 py-3 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)]">
-          <p className="text-sm font-medium text-[#5E6B63] dark:text-[#9EB0A4]">
+        <div className="rounded-2xl bg-[#F8F7F4] dark:bg-[#181D20] border border-[rgba(71,95,78,0.14)] dark:border-[rgba(169,201,179,0.16)] px-5 py-3 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)]">
+          <p className="text-sm font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
             Loading your campus session...
           </p>
         </div>
@@ -308,14 +308,14 @@ function AppShell() {
             className="fixed bottom-20 md:bottom-6 right-4 z-30 max-w-sm"
           >
             {toastMessage && !activeChat && !privacyOpen && !settingsOpen && (
-              <div className="flex items-center gap-2.5 rounded-2xl border border-[#C6DBC9] dark:border-[#2F4639] bg-[#F8F7F4]/95 dark:bg-[#151F1B]/95 backdrop-blur-md px-4 py-3 text-xs font-semibold text-[#2D3430] dark:text-[#E8EFEA] shadow-[0_10px_28px_-8px_rgba(45,52,48,0.16)]">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+              <div className="flex items-center gap-2.5 rounded-2xl border border-[#C6DBC9] dark:border-[rgba(169,201,179,0.2)] bg-[#F8F7F4]/95 dark:bg-[#181D20]/96 backdrop-blur-md px-4 py-3 text-xs font-semibold text-[#2D3430] dark:text-[#EEF3EF] shadow-[0_10px_28px_-8px_rgba(45,52,48,0.16)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                 <span>{toastMessage}</span>
                 <button
                   type="button"
                   aria-label="Dismiss notification"
                   onClick={() => setToastMessage(null)}
-                  className="ml-1 rounded-lg p-1 text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#8EA195] dark:hover:bg-[#1E2E26] dark:hover:text-[#E8EFEA] cursor-pointer"
+                  className="ml-1 rounded-lg p-1 text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF] cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>

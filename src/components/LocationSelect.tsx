@@ -59,26 +59,26 @@ export function LocationSelect({
         value={value}
         required={required}
         onChange={(e) => onSelectChange(e.target.value)}
-        className={`w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#101915] px-3.5 py-2.5 shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#7EA88B] ${
-          value === '' ? 'text-[#5E6B63]/75 dark:text-[#8EA195]' : 'text-[#2D3430] dark:text-[#E8EFEA] font-medium'
+        className={`w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3.5 py-2.5 shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380] ${
+          value === '' ? 'text-[#5E6B63]/75 dark:text-[#9BA8A0]' : 'text-[#2D3430] dark:text-[#EEF3EF] font-medium'
         }`}
       >
-        <option value="" disabled={!allowAny} className="text-[#5E6B63] dark:bg-[#151F1B]">
+        <option value="" disabled={!allowAny} className="text-[#5E6B63] dark:bg-[#181D20]">
           {placeholder ?? defaultPlaceholder}
         </option>
         {PRESET_LOCATIONS.map((loc) => (
-          <option key={loc} value={loc} className="text-[#2D3430] dark:bg-[#151F1B] dark:text-[#E8EFEA]">
+          <option key={loc} value={loc} className="text-[#2D3430] dark:bg-[#181D20] dark:text-[#EEF3EF]">
             {loc}
           </option>
         ))}
-        <option value={CUSTOM_LOCATION_OPTION} className="text-[#3A5442] dark:bg-[#151F1B] dark:text-[#7EA88B]">
+        <option value={CUSTOM_LOCATION_OPTION} className="text-[#3A5442] dark:bg-[#181D20] dark:text-[#88B899]">
           Custom Location...
         </option>
       </select>
 
       {isCustom && (
         <div className="pt-1 space-y-1">
-          <label htmlFor={customInputId} className="block text-xs font-medium text-[#5E6B63] dark:text-[#9EB0A4]">
+          <label htmlFor={customInputId} className="block text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
             Custom {label.toLowerCase()} (2–60 chars)
           </label>
           <input
@@ -91,7 +91,7 @@ export function LocationSelect({
             value={customValue}
             onChange={(e) => onCustomChange(sanitizeLocationText(e.target.value))}
             placeholder="e.g., Miyapur Metro Station"
-            className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#101915] px-3.5 py-2.5 text-[#2D3430] dark:text-[#E8EFEA] placeholder:text-[#5E6B63]/65 dark:placeholder:text-[#8EA195] shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#7EA88B]"
+            className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3.5 py-2.5 text-[#2D3430] dark:text-[#EEF3EF] placeholder:text-[#5E6B63]/65 dark:placeholder:text-[#9BA8A0] shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380]"
           />
           <p className="field-error items-center gap-1 text-xs text-[#B8544E] dark:text-[#E08983]">
             Enter 2 to 60 characters for the custom location.

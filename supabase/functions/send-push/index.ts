@@ -1,10 +1,5 @@
 // Self-contained Supabase Edge Function: send-push
-// Paste directly into Supabase Dashboard -> Edge Functions -> Create Function (name: send-push)
-// Required Edge Function Secrets:
-//   - PUSH_WEBHOOK_SECRET (must match private_email_config['push_webhook_secret'])
-//   - VAPID_PUBLIC_KEY    (must match VITE_VAPID_PUBLIC_KEY in GitHub Secrets)
-//   - VAPID_PRIVATE_KEY
-//   - VAPID_SUBJECT       (optional, defaults to mailto:bphccabpool@hyderabad.bits-pilani.ac.in)
+// Hardened with timing-safe secret check, Web Push SSRF host allowlist, and per-user cap.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
@@ -23,6 +18,31 @@ interface PushSubscriptionRow {
   auth: string;
 }
 
+const ALLOWED_PUSH_HOST_RE =
+  /^([a-z0-9-]+\.)?(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com|push\.samsungosp\.com)$/i;
+
+function timingSafeEqualStr(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length === 0 || ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i += 1) {
+    diff |= ab[i] ^ bb[i];
+  }
+  return diff === 0;
+}
+
+function isAllowedPushEndpoint(rawEndpoint: string): boolean {
+  if (!rawEndpoint || rawEndpoint.length > 512) return false;
+  try {
+    const parsed = new URL(rawEndpoint);
+    return parsed.protocol === 'https:' && ALLOWED_PUSH_HOST_RE.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
@@ -34,7 +54,7 @@ Deno.serve(async (req: Request) => {
   const expectedSecret = Deno.env.get('PUSH_WEBHOOK_SECRET')?.trim() ?? '';
   const providedSecret = req.headers.get('x-push-secret')?.trim() ?? '';
 
-  if (!expectedSecret || providedSecret !== expectedSecret) {
+  if (!timingSafeEqualStr(expectedSecret, providedSecret)) {
     return new Response(JSON.stringify({ error: 'Unauthorized' }), {
       status: 401,
       headers: { 'Content-Type': 'application/json' },
@@ -138,7 +158,8 @@ Deno.serve(async (req: Request) => {
   const { data: subs, error: subError } = await admin
     .from('push_subscriptions')
     .select('id, endpoint, p256dh, auth')
-    .eq('user_id', targetUserId);
+    .eq('user_id', targetUserId)
+    .limit(8);
 
   if (subError) {
     return new Response(JSON.stringify({ error: 'Failed to load subscriptions' }), {
@@ -161,6 +182,11 @@ Deno.serve(async (req: Request) => {
 
   await Promise.all(
     subscriptions.map(async (sub) => {
+      if (!isAllowedPushEndpoint(sub.endpoint)) {
+        staleIds.push(sub.id);
+        return;
+      }
+
       try {
         await webpush.sendNotification(
           {

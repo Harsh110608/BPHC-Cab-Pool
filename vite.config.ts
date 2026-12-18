@@ -11,7 +11,16 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script',
-      includeAssets: ['apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'push-sw.js'],
+      includeAssets: [
+        'apple-touch-icon.png',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
+        'push-sw.js',
+        'botanical/dark-left.png',
+        'botanical/dark-right.png',
+        'botanical/light-left.png',
+        'botanical/light-right.png',
+      ],
       manifest: {
         name: 'BPHC Cab Pool',
         short_name: 'BPHC Cabs',

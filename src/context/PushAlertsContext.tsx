@@ -393,18 +393,18 @@ export function PushAlertsProvider({
         ref={onboardingDialogRef}
         aria-labelledby="enable-alerts-prompt-title"
         onClose={snoozeOnboardingPrompt}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-[#475F4E]/15 bg-[#F8F7F4] p-6 text-[#2D3430] shadow-[0_16px_40px_-10px_rgba(45,52,48,0.16)] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA]"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-[#475F4E]/15 bg-[#F8F7F4] p-6 text-[#2D3430] shadow-[0_16px_40px_-10px_rgba(45,52,48,0.16)] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E1ECE4] text-[#3A5442] dark:bg-[#1C2A24] dark:text-[#7EA88B]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E1ECE4] text-[#3A5442] dark:bg-[#222926] dark:text-[#88B899]">
               <Bell className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 id="enable-alerts-prompt-title" className="text-base font-bold text-[#2D3430] dark:text-[#E8EFEA]">
+              <h1 id="enable-alerts-prompt-title" className="text-base font-bold text-[#2D3430] dark:text-[#EEF3EF]">
                 Enable Ride Alerts
               </h1>
-              <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+              <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
                 Stay updated on your cab plans
               </p>
             </div>
@@ -414,13 +414,13 @@ export function PushAlertsProvider({
             type="button"
             aria-label="Maybe later"
             onClick={snoozeOnboardingPrompt}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1C2A24] dark:hover:text-[#E8EFEA] cursor-pointer"
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <p className="mt-4 text-sm text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
+        <p className="mt-4 text-sm text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed">
           Get instant alerts when someone requests to join your cab or accepts your ride.
         </p>
 
@@ -430,14 +430,14 @@ export function PushAlertsProvider({
             disabled={busy}
             autoFocus
             onClick={() => void subscribeThisDevice()}
-            className="min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-[#F8F7F4] shadow-sm transition-all duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5B856A] disabled:opacity-60 cursor-pointer"
+            className="botanical-btn min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-[#F8F7F4] shadow-sm hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 cursor-pointer"
           >
             {busy ? 'Enabling...' : 'Enable Notifications'}
           </button>
           <button
             type="button"
             onClick={snoozeOnboardingPrompt}
-            className="min-h-11 rounded-2xl px-4 py-2.5 text-sm font-medium text-[#5E6B63] transition hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1C2A24] dark:hover:text-[#E8EFEA] cursor-pointer"
+            className="min-h-11 rounded-2xl px-4 py-2.5 text-sm font-medium text-[#5E6B63] transition hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF] cursor-pointer"
           >
             Maybe Later
           </button>
@@ -452,11 +452,11 @@ export function PushAlertsProvider({
         onClick={(e) => {
           if (e.target === helpDialogRef.current) closeHelpModal();
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-[#475F4E]/15 bg-[#F8F7F4] p-6 text-[#2D3430] shadow-2xl dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA]"
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-[#475F4E]/15 bg-[#F8F7F4] p-6 text-[#2D3430] shadow-2xl dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E1ECE4] text-[#3A5442] dark:bg-[#1C2A24] dark:text-[#7EA88B]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E1ECE4] text-[#3A5442] dark:bg-[#222926] dark:text-[#88B899]">
               {helpMode === 'ios_install' ? (
                 <Smartphone className="h-5 w-5" aria-hidden="true" />
               ) : (
@@ -464,14 +464,14 @@ export function PushAlertsProvider({
               )}
             </div>
             <div>
-              <h1 id="push-help-title" className="text-base font-bold text-[#2D3430] dark:text-[#E8EFEA]">
+              <h1 id="push-help-title" className="text-base font-bold text-[#2D3430] dark:text-[#EEF3EF]">
                 {helpMode === 'ios_install'
                   ? 'Add to Home Screen First'
                   : helpMode === 'blocked'
                     ? 'Blocked in Browser Settings'
                     : 'Push Alerts Unavailable'}
               </h1>
-              <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+              <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
                 {helpMode === 'ios_install'
                   ? 'Required on iPhone / iPad (iOS 16.4+)'
                   : 'Notification permissions'}
@@ -483,37 +483,37 @@ export function PushAlertsProvider({
             type="button"
             aria-label="Close notification help"
             onClick={closeHelpModal}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1C2A24] cursor-pointer"
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {helpMode === 'ios_install' ? (
-          <div className="mt-4 space-y-3 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+          <div className="mt-4 space-y-3 text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
             <p className="leading-relaxed">
-              Tap <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Share</strong> →{' '}
-              <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Add to Home Screen</strong>, open{' '}
-              <strong className="text-[#2D3430] dark:text-[#E8EFEA]">BPHC Cabs</strong> from your Home Screen, then tap{' '}
-              <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Enable Notifications</strong>.
+              Tap <strong className="text-[#2D3430] dark:text-[#EEF3EF]">Share</strong> →{' '}
+              <strong className="text-[#2D3430] dark:text-[#EEF3EF]">Add to Home Screen</strong>, open{' '}
+              <strong className="text-[#2D3430] dark:text-[#EEF3EF]">BPHC Cabs</strong> from your Home Screen, then tap{' '}
+              <strong className="text-[#2D3430] dark:text-[#EEF3EF]">Enable Notifications</strong>.
             </p>
-            <div className="flex items-center gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[#2B3D34] dark:bg-[#1C2A24]">
-              <Share className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+              <Share className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
               <span>1. Tap Share at the bottom of Safari</span>
             </div>
-            <div className="flex items-center gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[#2B3D34] dark:bg-[#1C2A24]">
-              <PlusSquare className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+              <PlusSquare className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
               <span>2. Tap &apos;Add to Home Screen&apos;, then open BPHC Cabs</span>
             </div>
           </div>
         ) : helpMode === 'blocked' ? (
-          <p className="mt-4 text-xs text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
+          <p className="mt-4 text-xs text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed">
             Notifications are currently{' '}
-            <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Blocked in Browser Settings</strong>. Open Site Settings / Permissions for this page, set Notifications to{' '}
-            <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Allow</strong>, then toggle alerts on again in Settings.
+            <strong className="text-[#2D3430] dark:text-[#EEF3EF]">Blocked in Browser Settings</strong>. Open Site Settings / Permissions for this page, set Notifications to{' '}
+            <strong className="text-[#2D3430] dark:text-[#EEF3EF]">Allow</strong>, then toggle alerts on again in Settings.
           </p>
         ) : (
-          <p className="mt-4 text-xs text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
+          <p className="mt-4 text-xs text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed">
             {helpErrorText || 'Push notifications could not be activated right now.'}
           </p>
         )}
@@ -523,7 +523,7 @@ export function PushAlertsProvider({
             type="button"
             autoFocus
             onClick={closeHelpModal}
-            className="min-h-11 rounded-2xl bg-[#46604E] px-5 py-2 text-xs font-semibold text-[#F8F7F4] hover:bg-[#3A5141] dark:bg-[#4E745B] dark:hover:bg-[#5B856A] cursor-pointer"
+            className="botanical-btn min-h-11 rounded-2xl bg-[#46604E] px-5 py-2 text-xs font-semibold text-[#F8F7F4] hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
           >
             Got it
           </button>
