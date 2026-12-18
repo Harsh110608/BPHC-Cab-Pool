@@ -216,35 +216,35 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
       ref={dialogRef}
       aria-labelledby="chat-modal-title"
       onClose={handleDialogClose}
-      className="m-auto w-[calc(100%-1rem)] max-w-lg h-[86dvh] sm:h-[640px] rounded-3xl border border-slate-200/90 bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 p-0 shadow-2xl overflow-hidden"
+      className="m-auto w-[calc(100%-1rem)] max-w-lg h-[86dvh] sm:h-[640px] rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#EFF4F0] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] p-0 shadow-2xl overflow-hidden"
     >
       {chatTarget && (
         <div className="flex h-full flex-col">
-          {/* Sticky Glassmorphic Chat Header */}
-          <header className="shrink-0 border-b border-slate-200/80 bg-white/95 dark:border-slate-800 dark:bg-slate-950/90 backdrop-blur-md px-4 py-3.5">
+          {/* Sticky Botanical Glassmorphic Chat Header */}
+          <header className="shrink-0 border-b border-[rgba(71,95,78,0.14)] bg-[#F8F7F4]/95 dark:border-[#25362E] dark:bg-[#0E1512]/90 backdrop-blur-md px-4 py-3.5">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-600 text-xs font-bold text-white shadow-xs">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#46604E] to-[#6D8B74] dark:from-[#4E745B] dark:to-[#7EA88B] text-xs font-bold text-white shadow-xs">
                   {getInitials(chatTarget.partnerName)}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h1
                       id="chat-modal-title"
-                      className="truncate text-sm font-bold text-slate-900 dark:text-white"
+                      className="truncate text-sm font-bold text-[#2D3430] dark:text-[#E8EFEA]"
                     >
                       {chatTarget.partnerName}
                     </h1>
                     {chatTarget.partnerYearLabel && (
-                      <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 border border-teal-200/70 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800">
+                      <span className="shrink-0 rounded-full bg-[#E1ECE4] px-2 py-0.5 text-[11px] font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
                         {chatTarget.partnerYearLabel}
                       </span>
                     )}
                   </div>
-                  <p className="truncate text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
+                  <p className="truncate text-xs font-medium text-[#5E6B63] dark:text-[#9EB0A4] mt-0.5">
                     {chatTarget.origin} → {chatTarget.destination}
                   </p>
-                  <p className="flex items-center gap-1 text-[11px] text-slate-400">
+                  <p className="flex items-center gap-1 text-[11px] text-[#5E6B63]/80 dark:text-[#8EA195]">
                     <Calendar className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>{formatIstDateTime(chatTarget.departureTimeIso)}</span>
                   </p>
@@ -255,7 +255,7 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
                 type="button"
                 aria-label="Close chat"
                 onClick={handleDialogClose}
-                className="min-h-10 min-w-10 shrink-0 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white cursor-pointer"
+                className="min-h-10 min-w-10 shrink-0 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#9EB0A4] dark:hover:bg-[#24362E] dark:hover:text-[#E8EFEA] cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -263,8 +263,8 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
           </header>
 
           {/* Subtle Privacy Banner */}
-          <div className="shrink-0 border-b border-emerald-200/70 bg-emerald-50/80 dark:border-emerald-800/50 dark:bg-emerald-950/40 px-4 py-2 text-[11px] text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
-            <Lock className="h-3.5 w-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+          <div className="shrink-0 border-b border-[#C6DBC9] bg-[#E1ECE4]/80 dark:border-[#25362E] dark:bg-[#1A2620] px-4 py-2 text-[11px] text-[#3A5442] dark:text-[#98BE9F] flex items-center gap-2">
+            <Lock className="h-3.5 w-3.5 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
             <span>
               Private chat between you and {chatTarget.partnerName}. Messages auto-delete automatically when this ride expires.
             </span>
@@ -273,19 +273,19 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
           {/* Message Feed */}
           <div
             ref={scrollContainerRef}
-            className="flex-1 overflow-y-auto px-4 py-4 space-y-2.5 bg-gradient-to-b from-slate-50 to-slate-100/60 dark:from-slate-900 dark:to-slate-950"
+            className="flex-1 overflow-y-auto px-4 py-4 space-y-2.5 bg-gradient-to-b from-[#EFF4F0] to-[#EBF2EC] dark:from-[#151F1B] dark:to-[#0E1512]"
           >
             {loading ? (
               <div className="space-y-2.5" aria-busy="true" aria-label="Loading chat messages">
-                <div className="h-10 w-2/3 rounded-2xl bg-white/80 dark:bg-slate-800 animate-pulse" />
-                <div className="ml-auto h-10 w-1/2 rounded-2xl bg-teal-100/70 dark:bg-teal-900/40 animate-pulse" />
+                <div className="h-10 w-2/3 rounded-2xl bg-[#F8F7F4]/90 dark:bg-[#1C2A24] animate-pulse" />
+                <div className="ml-auto h-10 w-1/2 rounded-2xl bg-[#D5E6DA]/80 dark:bg-[#24362E] animate-pulse" />
               </div>
             ) : messages.length === 0 ? (
               <div className="my-auto py-12 text-center space-y-1.5">
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <p className="text-sm font-semibold text-[#2D3430] dark:text-[#E8EFEA]">
                   Private chat is ready
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto">
+                <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4] max-w-xs mx-auto">
                   Say hi, share your pickup spot, or drop your WhatsApp number to coordinate the cab.
                 </p>
               </div>
@@ -300,15 +300,15 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
                     <div
                       className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words whitespace-pre-wrap transition-opacity ${
                         isMine
-                          ? `bg-gradient-to-br from-teal-700 to-emerald-600 text-white rounded-br-xs shadow-xs ${
+                          ? `bg-gradient-to-br from-[#46604E] to-[#5D7A66] dark:from-[#4E745B] dark:to-[#628E71] text-white rounded-br-xs shadow-xs ${
                               msg.pending ? 'opacity-75' : ''
                             }`
-                          : 'bg-white border border-slate-200/80 text-slate-900 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 rounded-bl-xs shadow-2xs'
+                          : 'bg-[#F8F7F4] border border-[rgba(71,95,78,0.14)] text-[#2D3430] dark:bg-[#1C2A24] dark:border-[#2B3D34] dark:text-[#E8EFEA] rounded-bl-xs shadow-2xs'
                       }`}
                     >
                       {msg.message}
                     </div>
-                    <span className="mt-1 px-1 text-[10px] text-slate-400 dark:text-slate-500">
+                    <span className="mt-1 px-1 text-[10px] text-[#5E6B63]/80 dark:text-[#8EA195]">
                       {msg.pending ? 'Sending...' : formatIstTimeOnly(msg.created_at)}
                     </span>
                   </div>
@@ -320,17 +320,17 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
           {sendError && (
             <div
               role="alert"
-              className="shrink-0 border-t border-red-200 bg-red-50 dark:border-rose-800/60 dark:bg-rose-950/60 px-4 py-2 text-xs text-red-800 dark:text-rose-200 flex items-center gap-2"
+              className="shrink-0 border-t border-[#E6B8B4] bg-[#F9EBE9] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] px-4 py-2 text-xs text-[#B8544E] dark:text-[#E08983] flex items-center gap-2"
             >
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{sendError}</span>
             </div>
           )}
 
-          {/* Message Composer */}
+          {/* Message Composer (Preserves crisp #101915 dark input & #E8EFEA text) */}
           <form
             onSubmit={handleFormSubmit}
-            className="shrink-0 border-t border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-950 px-3 py-3"
+            className="shrink-0 border-t border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[#25362E] dark:bg-[#0E1512] px-3 py-3"
           >
             <div className="flex items-end gap-2">
               <div className="relative flex-1">
@@ -347,10 +347,10 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Write a message or share your phone number..."
-                  className="w-full max-h-28 min-h-11 resize-none rounded-2xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:border-teal-700 focus:bg-white focus:ring-2 focus:ring-teal-500/20 dark:border-white/15 dark:bg-[#0F172A] dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:bg-[#0F172A] dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
+                  className="w-full max-h-28 min-h-11 resize-none rounded-2xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-sm text-[#2D3430] placeholder:text-[#5E6B63]/75 focus:border-[#46604E] focus:bg-[#F8F7F4] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195] dark:focus:bg-[#101915] dark:focus:border-[#7EA88B] dark:focus:ring-[#7EA88B]/20"
                 />
                 {draft.length >= 380 && (
-                  <span className="absolute right-2.5 bottom-1.5 text-[10px] text-slate-400">
+                  <span className="absolute right-2.5 bottom-1.5 text-[10px] text-[#5E6B63] dark:text-[#8EA195]">
                     {draft.length}/500
                   </span>
                 )}
@@ -360,7 +360,7 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
                 type="submit"
                 disabled={!draft.trim()}
                 aria-label="Send message"
-                className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-teal-700 to-emerald-600 px-4 text-white shadow-xs transition hover:brightness-105 active:scale-95 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                className="min-h-11 min-w-11 shrink-0 inline-flex items-center justify-center rounded-2xl bg-[#46604E] px-4 text-white shadow-xs transition duration-200 hover:bg-[#3A5141] active:scale-95 dark:bg-[#4E745B] dark:hover:bg-[#5E886D] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
               </button>

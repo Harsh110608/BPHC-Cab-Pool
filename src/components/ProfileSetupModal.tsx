@@ -106,20 +106,20 @@ export function ProfileSetupModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-sm p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2D3430]/50 dark:bg-[#080D0B]/80 backdrop-blur-sm p-4 overflow-y-auto">
       <section
         aria-labelledby="onboarding-title"
-        className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white dark:border-slate-700 dark:bg-slate-900 p-6 sm:p-7 shadow-2xl my-auto"
+        className="w-full max-w-md rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] p-6 sm:p-7 shadow-[0_18px_40px_-10px_rgba(45,52,48,0.16)] my-auto"
       >
         <div className="flex items-center gap-3 mb-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-600 text-white shadow-sm">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#46604E] to-[#6D8B74] dark:from-[#4E745B] dark:to-[#7EA88B] text-white shadow-sm">
             <Sparkles className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h1 id="onboarding-title" className="text-lg font-bold text-slate-900 dark:text-white">
+            <h1 id="onboarding-title" className="text-lg font-bold text-[#2D3430] dark:text-[#E8EFEA]">
               Complete Your Profile
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
               One-time setup for safe campus cab matching
             </p>
           </div>
@@ -128,7 +128,7 @@ export function ProfileSetupModal({
         {error && (
           <div
             role="alert"
-            className="mb-4 rounded-xl border border-red-200 bg-red-50 dark:border-rose-800/60 dark:bg-rose-950/50 px-3.5 py-2.5 text-xs text-red-800 dark:text-rose-200 flex items-start gap-2"
+            className="mb-4 rounded-xl border border-[#E6B8B4] bg-[#F9EBE9] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] px-3.5 py-2.5 text-xs text-[#B8544E] dark:text-[#E08983] flex items-start gap-2"
           >
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{error}</span>
@@ -137,8 +137,8 @@ export function ProfileSetupModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} noValidate className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="onboard-name" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-              Display Name <span className="text-red-600 dark:text-rose-400" aria-hidden="true">*</span>
+            <label htmlFor="onboard-name" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+              Display Name <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
             </label>
             <input
               id="onboard-name"
@@ -150,13 +150,13 @@ export function ProfileSetupModal({
               autoComplete="name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              className="w-full min-h-12 rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3.5 py-2.5 text-slate-900 dark:text-slate-100 shadow-2xs transition focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+              className="w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#101915] px-3.5 py-2.5 text-[#2D3430] dark:text-[#E8EFEA] shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#7EA88B]"
             />
           </div>
 
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">
-              Gender <span className="text-red-600 dark:text-rose-400" aria-hidden="true">*</span>
+            <legend className="text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+              Gender <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
             </legend>
             <div className="grid grid-cols-2 gap-2.5">
               {(
@@ -172,10 +172,10 @@ export function ProfileSetupModal({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => setGender(option.value)}
-                    className={`min-h-12 rounded-xl border px-4 py-2.5 text-sm font-semibold transition cursor-pointer ${
+                    className={`min-h-12 rounded-xl border px-4 py-2.5 text-sm font-semibold transition duration-200 active:scale-[0.98] cursor-pointer ${
                       selected
-                        ? 'border-teal-700 bg-teal-50 text-teal-900 ring-2 ring-teal-500/20 dark:border-teal-400 dark:bg-teal-950/70 dark:text-teal-200'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
+                        ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#1E2E26] dark:text-[#98BE9F]'
+                        : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
                     }`}
                   >
                     {option.label}
@@ -183,26 +183,26 @@ export function ProfileSetupModal({
                 );
               })}
             </div>
-            <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <p className="flex items-center gap-1.5 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
               <span>Locked after saving to keep gender-specific rides safe.</span>
             </p>
           </fieldset>
 
           <div className="space-y-1.5">
-            <label htmlFor="onboard-year" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-              Academic Year <span className="text-red-600 dark:text-rose-400" aria-hidden="true">*</span>
+            <label htmlFor="onboard-year" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+              Academic Year <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
             </label>
 
             {detectedBatch && detectedYearInfo ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 dark:border-emerald-700/50 dark:bg-emerald-950/50 px-3.5 py-3 text-sm text-emerald-900 dark:text-emerald-200">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-[#C6DBC9] bg-[#E1ECE4] dark:border-[#2F4639] dark:bg-[#1E2E26] px-3.5 py-3 text-sm text-[#3A5442] dark:text-[#98BE9F]">
                 <div className="flex items-center gap-2">
-                  <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                  <BadgeCheck className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
                   <span className="font-semibold">
                     Detected from {detectedBatch.sourcePrefix} • {detectedYearInfo.yearLabel}
                   </span>
                 </div>
-                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Auto-updates Aug 1</span>
+                <span className="text-xs font-medium text-[#46604E] dark:text-[#7EA88B]">Auto-updates Aug 1</span>
               </div>
             ) : (
               <>
@@ -212,26 +212,26 @@ export function ProfileSetupModal({
                   required
                   value={manualYear}
                   onChange={(e) => setManualYear(e.target.value as ManualYearChoice)}
-                  className="w-full min-h-12 rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3.5 py-2.5 text-slate-900 dark:text-slate-100 shadow-2xs transition focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20"
+                  className="w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#101915] px-3.5 py-2.5 text-[#2D3430] dark:text-[#E8EFEA] shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20"
                 >
-                  <option value="" disabled className="dark:bg-slate-900">
+                  <option value="" disabled className="dark:bg-[#151F1B]">
                     Select your current academic year
                   </option>
                   {MANUAL_YEAR_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value} className="dark:bg-slate-900">
+                    <option key={opt.value} value={opt.value} className="dark:bg-[#151F1B]">
                       {opt.label}
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
                   Stored as batch admission year so it rolls up automatically every August 1st.
                 </p>
               </>
             )}
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/70 px-3.5 py-2.5 flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400 mt-0.5" aria-hidden="true" />
+          <div className="rounded-xl border border-[rgba(71,95,78,0.14)] bg-[#F1F5F2] dark:border-[#25362E] dark:bg-[#1A2620] px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B] mt-0.5" aria-hidden="true" />
             <span>
               Your batch year prioritizes rides with fellow batchmates. We never store your phone number.
             </span>
@@ -240,7 +240,7 @@ export function ProfileSetupModal({
           <button
             type="submit"
             disabled={saving}
-            className="w-full min-h-12 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+            className="w-full min-h-12 rounded-xl bg-[#46604E] px-5 py-3 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] disabled:opacity-60 cursor-pointer"
           >
             {saving ? 'Saving profile...' : 'Save & Enter BPHC Cab Pool'}
           </button>

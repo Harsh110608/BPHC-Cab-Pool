@@ -91,3 +91,27 @@ export function formatIstDateOnly(iso: string): string {
 export function formatIstTimeOnly(iso: string): string {
   return `${istTimeFormatter.format(new Date(iso))} IST`;
 }
+
+const istNotifFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: IST_TIMEZONE,
+  day: 'numeric',
+  month: 'short',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+export function formatIstNotificationTime(iso: string): string {
+  return `${istNotifFormatter.format(new Date(iso))} IST`;
+}
+
+export function formatRelativeTime(iso: string): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `${diffDays}d ago`;
+}

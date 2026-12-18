@@ -6,6 +6,7 @@ interface LocationSelectProps {
   value: string;
   customValue: string;
   allowAny?: boolean;
+  hideLabel?: boolean;
   placeholder?: string;
   required?: boolean;
   onSelectChange: (nextValue: string) => void;
@@ -29,6 +30,7 @@ export function LocationSelect({
   value,
   customValue,
   allowAny = false,
+  hideLabel = false,
   placeholder,
   required = false,
   onSelectChange,
@@ -40,14 +42,16 @@ export function LocationSelect({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-        {label}
-        {required && (
-          <span className="text-red-600 dark:text-rose-400 ml-0.5" aria-hidden="true">
-            *
-          </span>
-        )}
-      </label>
+      {!hideLabel && (
+        <label htmlFor={id} className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+          {label}
+          {required && (
+            <span className="text-[#B8544E] dark:text-[#E08983] ml-0.5" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
+      )}
 
       <select
         id={id}
@@ -55,26 +59,26 @@ export function LocationSelect({
         value={value}
         required={required}
         onChange={(e) => onSelectChange(e.target.value)}
-        className={`w-full min-h-12 rounded-xl border border-slate-300/90 bg-white dark:border-slate-700 dark:bg-slate-950 px-3.5 py-2.5 shadow-2xs transition focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20 dark:focus:border-teal-400 ${
-          value === '' ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100 font-medium'
+        className={`w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#101915] px-3.5 py-2.5 shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#7EA88B] ${
+          value === '' ? 'text-[#5E6B63]/75 dark:text-[#8EA195]' : 'text-[#2D3430] dark:text-[#E8EFEA] font-medium'
         }`}
       >
-        <option value="" disabled={!allowAny} className="text-slate-400 dark:bg-slate-900">
+        <option value="" disabled={!allowAny} className="text-[#5E6B63] dark:bg-[#151F1B]">
           {placeholder ?? defaultPlaceholder}
         </option>
         {PRESET_LOCATIONS.map((loc) => (
-          <option key={loc} value={loc} className="text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+          <option key={loc} value={loc} className="text-[#2D3430] dark:bg-[#151F1B] dark:text-[#E8EFEA]">
             {loc}
           </option>
         ))}
-        <option value={CUSTOM_LOCATION_OPTION} className="text-slate-900 dark:bg-slate-900 dark:text-teal-300">
+        <option value={CUSTOM_LOCATION_OPTION} className="text-[#3A5442] dark:bg-[#151F1B] dark:text-[#7EA88B]">
           Custom Location...
         </option>
       </select>
 
       {isCustom && (
         <div className="pt-1 space-y-1">
-          <label htmlFor={customInputId} className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+          <label htmlFor={customInputId} className="block text-xs font-medium text-[#5E6B63] dark:text-[#9EB0A4]">
             Custom {label.toLowerCase()} (2–60 chars)
           </label>
           <input
@@ -87,9 +91,9 @@ export function LocationSelect({
             value={customValue}
             onChange={(e) => onCustomChange(sanitizeLocationText(e.target.value))}
             placeholder="e.g., Miyapur Metro Station"
-            className="field-input w-full min-h-12 rounded-xl border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-950 px-3.5 py-2.5 text-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 shadow-2xs transition focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20 dark:focus:border-teal-400"
+            className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#101915] px-3.5 py-2.5 text-[#2D3430] dark:text-[#E8EFEA] placeholder:text-[#5E6B63]/65 dark:placeholder:text-[#8EA195] shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#7EA88B]"
           />
-          <p className="field-error items-center gap-1 text-xs text-red-700 dark:text-rose-300">
+          <p className="field-error items-center gap-1 text-xs text-[#B8544E] dark:text-[#E08983]">
             Enter 2 to 60 characters for the custom location.
           </p>
         </div>

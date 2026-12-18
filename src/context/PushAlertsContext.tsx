@@ -7,13 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { BellOff, PlusSquare, Share, Smartphone, X } from 'lucide-react';
+import { Bell, BellOff, PlusSquare, Share, Smartphone, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 export type PushAlertStatus = 'enabled' | 'prompt' | 'blocked' | 'unsupported';
 
 interface PushAlertsContextValue {
   status: PushAlertStatus;
+  isIos: boolean;
+  isStandalone: boolean;
   busy: boolean;
   bannerDismissed: boolean;
   dismissBanner: () => void;
@@ -24,6 +26,7 @@ interface PushAlertsContextValue {
 const PushAlertsContext = createContext<PushAlertsContextValue | null>(null);
 
 const BANNER_DISMISSED_KEY = 'bphc_cab_pool_push_banner_dismissed';
+const PROMPT_SNOOZED_KEY = 'bphc_cab_pool_push_prompt_snoozed';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -74,6 +77,9 @@ export function PushAlertsProvider({
   onStatusToast,
   children,
 }: PushAlertsProviderProps) {
+  const [isIos] = useState<boolean>(() => isIosDevice());
+  const [isStandalone, setIsStandalone] = useState<boolean>(() => isStandaloneMode());
+
   const [status, setStatus] = useState<PushAlertStatus>(() => {
     if (typeof window === 'undefined') return 'unsupported';
     if (isIosDevice() && !isStandaloneMode()) return 'prompt';
@@ -89,16 +95,36 @@ export function PushAlertsProvider({
       return false;
     }
   });
+  const [onboardingPromptOpen, setOnboardingPromptOpen] = useState(false);
   const [helpMode, setHelpMode] = useState<'ios_install' | 'blocked' | 'config_error' | null>(null);
   const [helpErrorText, setHelpErrorText] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
 
-  // Silently inspect existing permission + subscription on mount (NEVER requests permission on load)
+  const onboardingDialogRef = useRef<HTMLDialogElement>(null);
+  const helpDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const standaloneQuery = window.matchMedia('(display-mode: standalone)');
+    const handleChange = () => setIsStandalone(isStandaloneMode());
+    standaloneQuery.addEventListener('change', handleChange);
+    return () => standaloneQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  // Silently inspect existing permission + subscription on login (NEVER calls requestPermission on load)
   const syncExistingSubscription = useCallback(async () => {
     if (!userId) return;
 
-    if (isIosDevice() && !isStandaloneMode()) {
+    let snoozed = false;
+    try {
+      snoozed = localStorage.getItem(PROMPT_SNOOZED_KEY) === '1';
+    } catch {
+      snoozed = false;
+    }
+
+    if (isIos && !isStandalone) {
       setStatus('prompt');
+      if (!snoozed) {
+        setOnboardingPromptOpen(true);
+      }
       return;
     }
 
@@ -114,6 +140,9 @@ export function PushAlertsProvider({
 
     if (Notification.permission !== 'granted') {
       setStatus('prompt');
+      if (!snoozed) {
+        setOnboardingPromptOpen(true);
+      }
       return;
     }
 
@@ -122,6 +151,9 @@ export function PushAlertsProvider({
       const sub = await registration?.pushManager.getSubscription();
       if (!sub) {
         setStatus('prompt');
+        if (!snoozed) {
+          setOnboardingPromptOpen(true);
+        }
         return;
       }
 
@@ -140,22 +172,34 @@ export function PushAlertsProvider({
           { onConflict: 'user_id,endpoint' }
         );
         setStatus('enabled');
+        setOnboardingPromptOpen(false);
       } else {
         setStatus('prompt');
+        if (!snoozed) setOnboardingPromptOpen(true);
       }
     } catch {
       setStatus('prompt');
     }
-  }, [userId]);
+  }, [userId, isIos, isStandalone]);
 
   useEffect(() => {
     void syncExistingSubscription();
   }, [syncExistingSubscription]);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
+    const dialog = onboardingDialogRef.current;
     if (!dialog) return;
+    if (onboardingPromptOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!onboardingPromptOpen && dialog.open) {
+      dialog.close();
+      dialog.returnValue = '';
+    }
+  }, [onboardingPromptOpen]);
 
+  useEffect(() => {
+    const dialog = helpDialogRef.current;
+    if (!dialog) return;
     if (helpMode && !dialog.open) {
       dialog.showModal();
     } else if (!helpMode && dialog.open) {
@@ -164,9 +208,18 @@ export function PushAlertsProvider({
     }
   }, [helpMode]);
 
+  const snoozeOnboardingPrompt = useCallback(() => {
+    setOnboardingPromptOpen(false);
+    try {
+      localStorage.setItem(PROMPT_SNOOZED_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const closeHelpModal = useCallback(() => {
-    if (dialogRef.current) {
-      dialogRef.current.returnValue = '';
+    if (helpDialogRef.current) {
+      helpDialogRef.current.returnValue = '';
     }
     setHelpMode(null);
     setHelpErrorText(null);
@@ -198,10 +251,11 @@ export function PushAlertsProvider({
     }
   }, [userId]);
 
-  const handleAlertAction = useCallback(async () => {
+  const subscribeThisDevice = useCallback(async () => {
     if (!userId) return;
 
-    if (isIosDevice() && !isStandaloneMode()) {
+    if (isIos && !isStandalone) {
+      setOnboardingPromptOpen(false);
       setHelpMode('ios_install');
       return;
     }
@@ -213,38 +267,16 @@ export function PushAlertsProvider({
 
     if (Notification.permission === 'denied') {
       setStatus('blocked');
+      setOnboardingPromptOpen(false);
       setHelpMode('blocked');
-      return;
-    }
-
-    // If already enabled, let the user disable push alerts cleanly
-    if (status === 'enabled') {
-      setBusy(true);
-      try {
-        const registration = await navigator.serviceWorker.ready;
-        const sub = await registration.pushManager.getSubscription();
-        if (sub) {
-          await supabase
-            .from('push_subscriptions')
-            .delete()
-            .eq('user_id', userId)
-            .eq('endpoint', sub.endpoint);
-          await sub.unsubscribe();
-        }
-        setStatus('prompt');
-        onStatusToast('Push alerts turned off for this device.');
-      } catch {
-        onStatusToast('Could not turn off push alerts cleanly.');
-      } finally {
-        setBusy(false);
-      }
       return;
     }
 
     const vapidPublicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim();
     if (!vapidPublicKey) {
+      setOnboardingPromptOpen(false);
       setHelpErrorText(
-        'Push alerts are not configured yet (missing VITE_VAPID_PUBLIC_KEY in deployment secrets).'
+        'Push alerts require VITE_VAPID_PUBLIC_KEY to be configured in deployment secrets.'
       );
       setHelpMode('config_error');
       return;
@@ -252,10 +284,11 @@ export function PushAlertsProvider({
 
     setBusy(true);
     try {
-      // Explicit user-click permission request (iOS Safari compliant)
+      // Request permission strictly inside explicit click handler (iOS Safari compliant)
       const permission = await Notification.requestPermission();
       if (permission === 'denied') {
         setStatus('blocked');
+        setOnboardingPromptOpen(false);
         setHelpMode('blocked');
         return;
       }
@@ -298,8 +331,10 @@ export function PushAlertsProvider({
 
       setStatus('enabled');
       setBannerDismissed(true);
+      setOnboardingPromptOpen(false);
       onStatusToast('Push alerts enabled! You will be notified for ride requests & chats.');
     } catch (err) {
+      setOnboardingPromptOpen(false);
       setHelpErrorText(
         err instanceof Error ? err.message : 'Unable to enable push alerts on this browser.'
       );
@@ -307,12 +342,43 @@ export function PushAlertsProvider({
     } finally {
       setBusy(false);
     }
-  }, [userId, status, onStatusToast]);
+  }, [userId, isIos, isStandalone, onStatusToast]);
+
+  const handleAlertAction = useCallback(async () => {
+    if (!userId) return;
+
+    if (status === 'enabled') {
+      setBusy(true);
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const sub = await registration.pushManager.getSubscription();
+        if (sub) {
+          await supabase
+            .from('push_subscriptions')
+            .delete()
+            .eq('user_id', userId)
+            .eq('endpoint', sub.endpoint);
+          await sub.unsubscribe();
+        }
+        setStatus('prompt');
+        onStatusToast('Push alerts turned off for this device.');
+      } catch {
+        onStatusToast('Could not turn off push alerts cleanly.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+
+    await subscribeThisDevice();
+  }, [userId, status, subscribeThisDevice, onStatusToast]);
 
   return (
     <PushAlertsContext.Provider
       value={{
         status,
+        isIos,
+        isStandalone,
         busy,
         bannerDismissed,
         dismissBanner,
@@ -322,15 +388,75 @@ export function PushAlertsProvider({
     >
       {children}
 
+      {/* Immediate Post-Login Botanical Notification Prompt */}
       <dialog
-        ref={dialogRef}
+        ref={onboardingDialogRef}
+        aria-labelledby="enable-alerts-prompt-title"
+        onClose={snoozeOnboardingPrompt}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-[#475F4E]/15 bg-[#F8F7F4] p-6 text-[#2D3430] shadow-[0_16px_40px_-10px_rgba(45,52,48,0.16)] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA]"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E1ECE4] text-[#3A5442] dark:bg-[#1C2A24] dark:text-[#7EA88B]">
+              <Bell className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h1 id="enable-alerts-prompt-title" className="text-base font-bold text-[#2D3430] dark:text-[#E8EFEA]">
+                Enable Ride Alerts
+              </h1>
+              <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+                Stay updated on your cab plans
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Maybe later"
+            onClick={snoozeOnboardingPrompt}
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1C2A24] dark:hover:text-[#E8EFEA] cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <p className="mt-4 text-sm text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
+          Get instant alerts when someone requests to join your cab or accepts your ride.
+        </p>
+
+        <div className="mt-5 flex flex-col sm:flex-row-reverse items-stretch sm:items-center gap-2.5">
+          <button
+            type="button"
+            disabled={busy}
+            autoFocus
+            onClick={() => void subscribeThisDevice()}
+            className="min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-[#F8F7F4] shadow-sm transition-all duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5B856A] disabled:opacity-60 cursor-pointer"
+          >
+            {busy ? 'Enabling...' : 'Enable Notifications'}
+          </button>
+          <button
+            type="button"
+            onClick={snoozeOnboardingPrompt}
+            className="min-h-11 rounded-2xl px-4 py-2.5 text-sm font-medium text-[#5E6B63] transition hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1C2A24] dark:hover:text-[#E8EFEA] cursor-pointer"
+          >
+            Maybe Later
+          </button>
+        </div>
+      </dialog>
+
+      {/* Help / iOS Safari Guide Modal */}
+      <dialog
+        ref={helpDialogRef}
         aria-labelledby="push-help-title"
         onClose={closeHelpModal}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+        onClick={(e) => {
+          if (e.target === helpDialogRef.current) closeHelpModal();
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-[#475F4E]/15 bg-[#F8F7F4] p-6 text-[#2D3430] shadow-2xl dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-600 text-white shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E1ECE4] text-[#3A5442] dark:bg-[#1C2A24] dark:text-[#7EA88B]">
               {helpMode === 'ios_install' ? (
                 <Smartphone className="h-5 w-5" aria-hidden="true" />
               ) : (
@@ -338,14 +464,14 @@ export function PushAlertsProvider({
               )}
             </div>
             <div>
-              <h1 id="push-help-title" className="text-base font-bold text-slate-900 dark:text-white">
+              <h1 id="push-help-title" className="text-base font-bold text-[#2D3430] dark:text-[#E8EFEA]">
                 {helpMode === 'ios_install'
-                  ? 'Add to Home Screen for Alerts'
+                  ? 'Add to Home Screen First'
                   : helpMode === 'blocked'
                     ? 'Blocked in Browser Settings'
                     : 'Push Alerts Unavailable'}
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
                 {helpMode === 'ios_install'
                   ? 'Required on iPhone / iPad (iOS 16.4+)'
                   : 'Notification permissions'}
@@ -357,35 +483,37 @@ export function PushAlertsProvider({
             type="button"
             aria-label="Close notification help"
             onClick={closeHelpModal}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1C2A24] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
         {helpMode === 'ios_install' ? (
-          <div className="mt-4 space-y-3 text-xs text-slate-700 dark:text-slate-300">
+          <div className="mt-4 space-y-3 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
             <p className="leading-relaxed">
-              On iPhone, tap <strong className="text-slate-900 dark:text-white">Share</strong> →{' '}
-              <strong className="text-slate-900 dark:text-white">Add to Home Screen</strong> first, open the{' '}
-              <strong className="text-slate-900 dark:text-white">BPHC Cabs</strong> app icon, then tap{' '}
-              <strong className="text-slate-900 dark:text-white">Enable Alerts</strong>.
+              Tap <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Share</strong> →{' '}
+              <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Add to Home Screen</strong>, open{' '}
+              <strong className="text-[#2D3430] dark:text-[#E8EFEA]">BPHC Cabs</strong> from your Home Screen, then tap{' '}
+              <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Enable Notifications</strong>.
             </p>
-            <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
-              <Share className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[#2B3D34] dark:bg-[#1C2A24]">
+              <Share className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
               <span>1. Tap Share at the bottom of Safari</span>
             </div>
-            <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
-              <PlusSquare className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+            <div className="flex items-center gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[#2B3D34] dark:bg-[#1C2A24]">
+              <PlusSquare className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
               <span>2. Tap &apos;Add to Home Screen&apos;, then open BPHC Cabs</span>
             </div>
           </div>
         ) : helpMode === 'blocked' ? (
-          <p className="mt-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Notifications are currently <strong className="text-slate-900 dark:text-white">Blocked in Browser Settings</strong>. To turn them on, open your browser&apos;s Site Settings / Permissions for this page, set Notifications to <strong className="text-slate-900 dark:text-white">Allow</strong>, then tap <strong className="text-slate-900 dark:text-white">Enable Alerts</strong> again.
+          <p className="mt-4 text-xs text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
+            Notifications are currently{' '}
+            <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Blocked in Browser Settings</strong>. Open Site Settings / Permissions for this page, set Notifications to{' '}
+            <strong className="text-[#2D3430] dark:text-[#E8EFEA]">Allow</strong>, then toggle alerts on again in Settings.
           </p>
         ) : (
-          <p className="mt-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          <p className="mt-4 text-xs text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
             {helpErrorText || 'Push notifications could not be activated right now.'}
           </p>
         )}
@@ -395,7 +523,7 @@ export function PushAlertsProvider({
             type="button"
             autoFocus
             onClick={closeHelpModal}
-            className="min-h-11 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 cursor-pointer"
+            className="min-h-11 rounded-2xl bg-[#46604E] px-5 py-2 text-xs font-semibold text-[#F8F7F4] hover:bg-[#3A5141] dark:bg-[#4E745B] dark:hover:bg-[#5B856A] cursor-pointer"
           >
             Got it
           </button>

@@ -1,7 +1,6 @@
-import { Car, ListChecks, LogOut, PlusCircle, Search } from 'lucide-react';
-import { EnableAlertsButton } from './EnableAlertsButton';
-import { InstallAppButton } from './InstallAppButton';
-import { ThemeToggleButton } from './ThemeToggleButton';
+import { Car, ListChecks, LogOut, PlusCircle, Search, Settings } from 'lucide-react';
+import { TinyLeafIcon } from './BotanicalDecor';
+import { NotificationBell } from './NotificationBell';
 
 export type AppTab = 'find' | 'post' | 'my-rides';
 
@@ -11,6 +10,8 @@ interface NavBarProps {
   studentName: string;
   yearLabel: string;
   pendingInboxCount: number;
+  onOpenSettings: () => void;
+  onNavigateToMyRides: () => void;
   onSignOut: () => void;
 }
 
@@ -26,12 +27,14 @@ export function NavBar({
   studentName,
   yearLabel,
   pendingInboxCount,
+  onOpenSettings,
+  onNavigateToMyRides,
   onSignOut,
 }: NavBarProps) {
   return (
     <>
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/80 dark:border-slate-800 dark:bg-slate-950/85 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 py-3">
+      <header className="sticky top-0 z-20 border-b border-[rgba(71,95,78,0.12)] bg-[#F8F7F4]/88 dark:border-[#25362E] dark:bg-[#0E1512]/88 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 py-2.5">
           {/* Top-Left Brand + User Identity Block with Hover Zoom & Full Name Popover */}
           <div className="relative group/brand min-w-0">
             <div
@@ -39,19 +42,19 @@ export function NavBar({
               aria-describedby="header-identity-popover"
               className="flex items-center gap-2.5 min-w-0 rounded-xl py-0.5 pr-1 origin-left transition-transform duration-200 group-hover/brand:scale-[1.03] focus-visible:scale-[1.03] cursor-default"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-700 to-emerald-600 text-white shadow-sm">
-                <Car className="h-5 w-5" aria-hidden="true" />
+              <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-full bg-[#46604E] dark:bg-[#4E745B] text-[#F8F7F4] shadow-xs">
+                <Car className="h-4.5 w-4.5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+                <p className="truncate text-sm font-bold tracking-tight text-[#2D3430] dark:text-[#E8EFEA]">
                   BPHC Cab Pool
                 </p>
-                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 truncate">
-                  <span className="truncate font-medium text-slate-700 dark:text-slate-300 max-w-[120px] sm:max-w-[150px] lg:max-w-[220px]">
+                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[#5E6B63] dark:text-[#9EB0A4] truncate">
+                  <span className="truncate font-medium text-[#333A42] dark:text-[#C8D6CD] max-w-[95px] sm:max-w-[155px] lg:max-w-[210px]">
                     {studentName}
                   </span>
                   <span aria-hidden="true">•</span>
-                  <span className="inline-flex shrink-0 items-center rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 border border-teal-200/70 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800">
+                  <span className="inline-flex shrink-0 items-center rounded-full bg-[#E1ECE4] px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
                     {yearLabel}
                   </span>
                 </div>
@@ -62,29 +65,29 @@ export function NavBar({
             <div
               id="header-identity-popover"
               role="tooltip"
-              className="pointer-events-none invisible opacity-0 translate-y-1 group-hover/brand:visible group-hover/brand:opacity-100 group-hover/brand:translate-y-0 group-focus-within/brand:visible group-focus-within/brand:opacity-100 group-focus-within/brand:translate-y-0 transition-all duration-200 absolute left-0 top-full mt-2.5 z-40 w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-slate-200/90 bg-white/95 p-3.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/95 dark:shadow-black/60"
+              className="pointer-events-none invisible opacity-0 translate-y-1 group-hover/brand:visible group-hover/brand:opacity-100 group-hover/brand:translate-y-0 group-focus-within/brand:visible group-focus-within/brand:opacity-100 group-focus-within/brand:translate-y-0 transition-all duration-200 absolute left-0 top-full mt-2.5 z-40 w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4]/95 p-3.5 shadow-[0_14px_34px_-10px_rgba(45,52,48,0.18)] backdrop-blur-xl dark:border-[#2B3D34] dark:bg-[#151F1B]/95 dark:shadow-black/60"
             >
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5E6B63] dark:text-[#8EA195]">
                 Signed in student
               </p>
-              <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white break-words leading-snug">
+              <p className="mt-0.5 text-sm font-bold text-[#2D3430] dark:text-[#E8EFEA] break-words leading-snug">
                 {studentName}
               </p>
               <div className="mt-2 flex items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-800 border border-teal-200/80 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700/60">
+                <span className="inline-flex items-center rounded-full bg-[#E1ECE4] px-2.5 py-0.5 text-xs font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
                   {yearLabel}
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] text-[#5E6B63] dark:text-[#9EB0A4]">
                   Verified BPHC Account
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Center Single-Line Navigation Tabs (Desktop / Tablet) */}
+          {/* Center Single-Line Navigation Tabs (Desktop md+) */}
           <nav
             aria-label="Primary"
-            className="hidden sm:flex items-center gap-1 rounded-2xl bg-slate-100/90 p-1 border border-slate-200/70 dark:bg-slate-900 dark:border-slate-800 shrink-0"
+            className="hidden md:flex items-center gap-1 rounded-2xl bg-[#EBF2EC]/90 p-1 border border-[rgba(71,95,78,0.14)] dark:bg-[#151F1B] dark:border-[#25362E] shrink-0"
           >
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
@@ -95,21 +98,24 @@ export function NavBar({
                   type="button"
                   onClick={() => onTabChange(id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`min-h-10 inline-flex items-center gap-1.5 rounded-xl px-2.5 md:px-3.5 lg:px-4 py-2 text-xs md:text-sm font-medium whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
+                  className={`botanical-btn relative min-h-10 inline-flex items-center gap-1.5 rounded-xl px-3.5 lg:px-4 py-2 text-xs lg:text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-white text-teal-800 font-semibold shadow-xs ring-1 ring-slate-200/70 dark:bg-slate-800 dark:text-teal-300 dark:ring-slate-700'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                      ? 'bg-[#DCE8DF] text-[#2D3430] font-semibold shadow-2xs ring-1 ring-[rgba(71,95,78,0.16)] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:ring-[#2F4639]'
+                      : 'text-[#5E6B63] hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:text-[#E8EFEA]'
                   }`}
                 >
                   <Icon
-                    className={`h-4 w-4 shrink-0 ${active ? 'text-teal-700 dark:text-teal-300' : ''}`}
+                    className={`h-4 w-4 shrink-0 ${active ? 'text-[#46604E] dark:text-[#7EA88B]' : ''}`}
                     aria-hidden="true"
                   />
                   <span>{label}</span>
+                  {active && (
+                    <TinyLeafIcon className="h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B] shrink-0 animate-leaf-float" />
+                  )}
                   {showBadge && (
                     <span
                       aria-label={`${pendingInboxCount} pending requests`}
-                      className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[11px] font-bold text-white"
+                      className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#46604E] dark:bg-[#4E745B] px-1.5 text-[11px] font-bold text-white"
                     >
                       {pendingInboxCount}
                     </span>
@@ -119,28 +125,40 @@ export function NavBar({
             })}
           </nav>
 
-          {/* Right Controls */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <EnableAlertsButton compactOnMobile />
-            <InstallAppButton compactOnMobile />
-            <ThemeToggleButton />
+          {/* Right Decluttered 3-Control Cluster (Bell, Settings with Theme+Push inside, Sign out) */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <NotificationBell onNavigateToMyRides={onNavigateToMyRides} />
+
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Settings and theme"
+              title="Settings & appearance"
+              className="botanical-btn min-h-9 min-w-9 sm:min-h-10 sm:min-w-10 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-2 sm:px-2.5 py-2 text-xs font-semibold text-[#2D3430] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer shrink-0"
+            >
+              <Settings className="h-4 w-4 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+            </button>
+
             <button
               type="button"
               onClick={onSignOut}
-              className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-2.5 sm:px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer shrink-0"
+              aria-label="Sign out"
+              title="Sign out"
+              className="botanical-btn min-h-9 sm:min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold text-[#2D3430] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] whitespace-nowrap cursor-pointer shrink-0"
             >
-              <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5 shrink-0 text-[#5E6B63] dark:text-[#9EB0A4]" aria-hidden="true" />
               <span>Sign out</span>
             </button>
           </div>
         </div>
       </header>
 
+      {/* Mobile Bottom Navigation Bar (<md) with Sliding-Feel Sage Pill & Floating Leaf Indicator */}
       <nav
         aria-label="Mobile Navigation"
-        className="sm:hidden fixed bottom-0 inset-x-0 z-20 border-t border-slate-200/80 bg-white/90 dark:border-slate-800 dark:bg-slate-950/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-20 border-t border-[rgba(71,95,78,0.14)] bg-[#F8F7F4]/95 dark:border-[#25362E] dark:bg-[#0E1512]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-3 gap-1 px-2 py-1.5">
+        <div className="grid grid-cols-3">
           {NAV_ITEMS.map(({ id, shortLabel, icon: Icon }) => {
             const active = activeTab === id;
             const showBadge = id === 'my-rides' && pendingInboxCount > 0;
@@ -150,21 +168,31 @@ export function NavBar({
                 type="button"
                 onClick={() => onTabChange(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`relative min-h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-all duration-200 cursor-pointer ${
+                className={`botanical-btn relative min-h-14 flex flex-col items-center justify-center gap-0.5 px-2 py-2 text-xs font-medium whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-teal-50 text-teal-800 font-semibold dark:bg-teal-950/80 dark:text-teal-300'
-                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    ? 'bg-[#DCE8DF] text-[#2D3430] font-semibold dark:bg-[#1E2E26] dark:text-[#98BE9F]'
+                    : 'text-[#5E6B63] hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:text-[#E8EFEA]'
                 }`}
               >
-                <div className="relative">
+                <div className="relative inline-flex items-center justify-center">
                   <Icon
-                    className={`h-5 w-5 ${active ? 'text-teal-700 dark:text-teal-300' : ''}`}
+                    className={`h-5 w-5 ${active ? 'text-[#46604E] dark:text-[#7EA88B]' : ''}`}
                     aria-hidden="true"
                   />
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-2.5 -top-1 text-[#46604E] dark:text-[#7EA88B] animate-leaf-float"
+                    >
+                      <TinyLeafIcon className="h-3.5 w-3.5" />
+                    </span>
+                  )}
                   {showBadge && (
                     <span
                       aria-label={`${pendingInboxCount} pending requests`}
-                      className="absolute -right-2.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white"
+                      className={`absolute -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#46604E] dark:bg-[#4E745B] px-1 text-[10px] font-bold text-white ${
+                        active ? '-right-5' : '-right-2.5'
+                      }`}
                     >
                       {pendingInboxCount}
                     </span>

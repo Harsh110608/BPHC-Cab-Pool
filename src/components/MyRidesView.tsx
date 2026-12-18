@@ -21,8 +21,8 @@ import { formatCoTravelersLabel, formatFlexibilityBadge } from '../lib/constants
 import { supabase } from '../lib/supabase';
 import { formatIstDateTime } from '../lib/time';
 import type { Database } from '../types/database';
-import type { ActiveChatTarget } from './ChatModal';
-import { PushAlertsBanner } from './PushAlertsBanner';
+import { ActiveChatTarget } from './ChatModal';
+import { TinyLeafIcon } from './BotanicalDecor';
 
 type RideRow = Database['public']['Tables']['rides']['Row'];
 type RideRequestRow = Database['public']['Tables']['ride_requests']['Row'];
@@ -60,9 +60,13 @@ export function MyRidesView({
   const [incomingByRide, setIncomingByRide] = useState<Record<string, RideRequestRow[]>>({});
   const [outgoingRequests, setOutgoingRequests] = useState<OutgoingRequestWithRide[]>([]);
   const [loading, setLoading] = useState(true);
+  const [blooming, setBlooming] = useState(false);
+  const [pullDistance, setPullDistance] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [processingReqId, setProcessingReqId] = useState<string | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
+  const bloomTimerRef = useRef<number | null>(null);
 
   // Accept & Message Modal state
   const [acceptTarget, setAcceptTarget] = useState<{
@@ -132,6 +136,54 @@ export function MyRidesView({
   useEffect(() => {
     void loadMyRides();
   }, [loadMyRides]);
+
+  useEffect(() => {
+    return () => {
+      if (bloomTimerRef.current !== null) {
+        window.clearTimeout(bloomTimerRef.current);
+      }
+    };
+  }, []);
+
+  function triggerRefreshWithBloom() {
+    if (bloomTimerRef.current !== null) {
+      window.clearTimeout(bloomTimerRef.current);
+    }
+    setBlooming(true);
+    bloomTimerRef.current = window.setTimeout(() => setBlooming(false), 550);
+    void loadMyRides();
+  }
+
+  function handleTouchStart(e: React.TouchEvent<HTMLDivElement>) {
+    if (window.scrollY <= 0 && !loading && e.touches.length === 1) {
+      touchStartYRef.current = e.touches[0].clientY;
+    } else {
+      touchStartYRef.current = null;
+    }
+  }
+
+  function handleTouchMove(e: React.TouchEvent<HTMLDivElement>) {
+    if (touchStartYRef.current === null || e.touches.length !== 1) return;
+    if (window.scrollY > 0) {
+      touchStartYRef.current = null;
+      setPullDistance(0);
+      return;
+    }
+    const delta = e.touches[0].clientY - touchStartYRef.current;
+    if (delta > 8) {
+      setPullDistance(Math.min(delta * 0.45, 76));
+    } else {
+      setPullDistance(0);
+    }
+  }
+
+  function handleTouchEnd() {
+    if (pullDistance >= 52 && !loading) {
+      triggerRefreshWithBloom();
+    }
+    touchStartYRef.current = null;
+    setPullDistance(0);
+  }
 
   async function handleToggleStatus(ride: RideRow) {
     const nextStatus = ride.status === 'open' ? 'full' : 'open';
@@ -333,32 +385,32 @@ export function MyRidesView({
     return (
       <li
         key={ride.id}
-        className={`rounded-3xl border p-5 shadow-sm space-y-4 ${
+        className={`rounded-3xl border p-5 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] space-y-4 ${
           isPast
-            ? 'border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-900/50'
-            : 'border-slate-200/80 bg-white/95 dark:border-slate-800 dark:bg-slate-900/90'
+            ? 'border-[rgba(71,95,78,0.10)] bg-[#F1F5F2]/80 dark:border-[#25362E]/70 dark:bg-[#151F1B]/60'
+            : 'border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[#25362E] dark:bg-[#151F1B]'
         }`}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-base font-bold text-slate-900 dark:text-white break-words">
-              {ride.origin} <span className="text-teal-700 dark:text-teal-400" aria-hidden="true">→</span>{' '}
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <p className="text-base font-bold text-[#2D3430] dark:text-[#E8EFEA] break-words">
+              {ride.origin} <span className="text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true">→</span>{' '}
               {ride.destination}
             </p>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-200">
-                <Calendar className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
+              <span className="inline-flex items-center gap-1 font-medium text-[#333A42] dark:text-[#E8EFEA]">
+                <Calendar className="h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
                 {formatIstDateTime(ride.departure_time)}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-medium">
-                <Clock className="h-3 w-3" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F2] dark:bg-[#1C2A24] px-2.5 py-0.5 font-medium">
+                <Clock className="h-3 w-3 text-[#6D8B74] dark:text-[#7EA88B]" aria-hidden="true" />
                 {formatFlexibilityBadge(ride.flexibility_mins)}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 font-semibold text-teal-800 dark:bg-teal-950/70 dark:text-teal-300">
-                <Users className="h-3 w-3" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#E1ECE4] px-2.5 py-0.5 font-semibold text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]">
+                <Users className="h-3 w-3 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
                 {formatCoTravelersLabel(ride.seats_available)}
               </span>
-              <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 font-medium text-slate-700 dark:text-slate-200">
+              <span className="inline-flex items-center rounded-full bg-[#F1F5F2] dark:bg-[#1C2A24] px-2.5 py-0.5 font-medium text-[#333A42] dark:text-[#C8D6CD]">
                 {yearInfo.yearLabel}
               </span>
             </div>
@@ -368,8 +420,8 @@ export function MyRidesView({
             <span
               className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
                 isOpen
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700/60'
-                  : 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                  ? 'bg-[#E1ECE4] text-[#3A5442] border border-[#C6DBC9] dark:bg-[#1E2E26] dark:text-[#98BE9F] dark:border-[#2F4639]'
+                  : 'bg-[#F1F5F2] text-[#5E6B63] border border-[rgba(71,95,78,0.14)] dark:bg-[#1C2A24] dark:text-[#9EB0A4] dark:border-[#2B3D34]'
               }`}
             >
               {isOpen ? (
@@ -382,46 +434,46 @@ export function MyRidesView({
           )}
         </div>
 
-        {/* Incoming Requests & Private Chats for this Ride */}
+        {/* Incoming Requests & Private Chats Band matching Mockup */}
         {!isPast && (
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-950/60 p-4 space-y-3">
-            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5">
-              <Inbox className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+          <div className="rounded-2xl bg-[#EEF3EF] dark:bg-[#19251F] p-3.5 sm:p-4 space-y-3">
+            <p className="text-xs font-bold text-[#2D3430] dark:text-[#E8EFEA] inline-flex items-center gap-1.5">
+              <Inbox className="h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
               Incoming Requests &amp; Chats ({requests.length})
             </p>
 
             {requests.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
                 No join requests yet. You will get an email notification when someone requests.
               </p>
             ) : (
-              <ul className="space-y-3">
+              <ul className="space-y-2.5">
                 {requests.map((req) => (
                   <li
                     key={req.id}
-                    className="rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 p-3.5 shadow-2xs space-y-2.5"
+                    className="rounded-2xl bg-[#F8F7F4] dark:bg-[#151F1B] p-3.5 shadow-[0_4px_14px_-6px_rgba(45,52,48,0.08)] space-y-2.5"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="space-y-0.5">
+                      <div className="space-y-0.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-bold text-slate-900 dark:text-white">
+                          <span className="text-sm font-bold text-[#2D3430] dark:text-[#E8EFEA]">
                             {req.requester_name}
                           </span>
-                          <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800 border border-teal-200/70 dark:bg-teal-950/70 dark:text-teal-300 dark:border-teal-800">
+                          <span className="rounded-full bg-[#E1ECE4] px-2 py-0.5 text-[11px] font-semibold text-[#3A5442] dark:bg-[#1E2E26] dark:text-[#98BE9F]">
                             {req.requester_year_label}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-400 inline-flex items-center gap-1">
-                          <Mail className="h-3 w-3 text-slate-400" aria-hidden="true" />
+                        <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4] inline-flex items-center gap-1 break-all">
+                          <Mail className="h-3 w-3 shrink-0 text-[#6D8B74] dark:text-[#7EA88B]" aria-hidden="true" />
                           <span>{req.requester_email}</span>
                         </p>
                       </div>
 
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0 ${
                           req.status === 'accepted'
-                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-700/60'
-                            : 'bg-amber-50 text-amber-900 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-800/60'
+                            ? 'bg-[#E1ECE4] text-[#3A5442] dark:bg-[#1E2E26] dark:text-[#98BE9F]'
+                            : 'bg-[#F5EFE4] text-[#7A6136] dark:bg-[#2A2419] dark:text-[#DFC592]'
                         }`}
                       >
                         {req.status === 'accepted' ? 'Accepted' : 'Pending'}
@@ -429,14 +481,14 @@ export function MyRidesView({
                     </div>
 
                     {req.intro_note && (
-                      <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700 border border-slate-100 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700">
+                      <p className="rounded-xl bg-[#F1F5F2] dark:bg-[#1A2620] px-3 py-2 text-xs text-[#333A42] dark:text-[#C8D6CD]">
                         &ldquo;{req.intro_note}&rdquo;
                       </p>
                     )}
 
                     {req.status === 'pending' ? (
-                      <div className="space-y-2.5 pt-1">
-                        <p className="rounded-xl bg-teal-50/70 border border-teal-200/60 dark:bg-teal-950/50 dark:border-teal-800/60 px-3 py-2 text-[11px] text-teal-950 dark:text-teal-200 leading-relaxed">
+                      <div className="space-y-2.5 pt-0.5">
+                        <p className="text-[11px] text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
                           If you are interested in sharing this cab, accept the request and send your phone number (or coordinate) in the private chat. If you aren&apos;t interested, decline the request.
                         </p>
 
@@ -445,7 +497,7 @@ export function MyRidesView({
                             type="button"
                             disabled={processingReqId === req.id}
                             onClick={() => openAcceptModal(req, ride)}
-                            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:brightness-105 cursor-pointer"
+                            className="botanical-btn min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[#46604E] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#3A5141] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             Accept &amp; Message
@@ -455,15 +507,15 @@ export function MyRidesView({
                             type="button"
                             disabled={processingReqId === req.id}
                             onClick={() => void handleDeclineRequest(req)}
-                            className="min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 disabled:opacity-60 cursor-pointer"
+                            className="botanical-btn min-h-10 inline-flex items-center gap-1.5 rounded-xl border border-[#E6B8B4] bg-[#F9EBE9] px-3.5 py-2 text-xs font-semibold text-[#B8544E] hover:bg-[#F4DFDC] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] dark:text-[#E08983] dark:hover:bg-[rgba(200,90,83,0.22)] disabled:opacity-60 cursor-pointer"
                           >
-                            <X className="h-3.5 w-3.5 text-red-500 dark:text-rose-400" aria-hidden="true" />
+                            <X className="h-3.5 w-3.5" aria-hidden="true" />
                             {processingReqId === req.id ? 'Declining...' : 'Decline'}
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="pt-1">
+                      <div className="pt-0.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -477,7 +529,7 @@ export function MyRidesView({
                               departureTimeIso: ride.departure_time,
                             })
                           }
-                          className="min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:brightness-105 cursor-pointer"
+                          className="botanical-btn min-h-10 inline-flex items-center gap-1.5 rounded-xl bg-[#6D8B74] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#5B7862] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
                         >
                           <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                           Open Chat
@@ -491,22 +543,22 @@ export function MyRidesView({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className={`grid gap-2.5 pt-1 ${!isPast ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {!isPast && (
             <button
               type="button"
               disabled={updatingId === ride.id}
               onClick={() => void handleToggleStatus(ride)}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 disabled:opacity-60 cursor-pointer"
+              className="botanical-btn min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-3 py-2 text-xs font-semibold text-[#2D3430] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] disabled:opacity-60 cursor-pointer"
             >
               {isOpen ? (
                 <>
-                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Users className="h-3.5 w-3.5 text-[#5E6B63] dark:text-[#9EB0A4]" aria-hidden="true" />
                   Mark as Full
                 </>
               ) : (
                 <>
-                  <Unlock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Unlock className="h-3.5 w-3.5 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
                   Reopen
                 </>
               )}
@@ -516,7 +568,7 @@ export function MyRidesView({
           <button
             type="button"
             onClick={() => openDeleteDialog(ride)}
-            className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 dark:border-rose-800/60 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-950/80 cursor-pointer"
+            className="botanical-btn min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E6B8B4] bg-[#F9EBE9] px-3 py-2 text-xs font-semibold text-[#B8544E] hover:bg-[#F4DFDC] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] dark:text-[#E08983] dark:hover:bg-[rgba(200,90,83,0.22)] cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Delete
@@ -527,41 +579,68 @@ export function MyRidesView({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div
+      className="space-y-6"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+    >
+      {pullDistance > 16 && (
+        <div
+          aria-hidden="true"
+          className="flex items-center justify-center overflow-hidden transition-all duration-150"
+          style={{ height: `${Math.round(pullDistance * 0.55)}px` }}
+        >
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C6DBC9] bg-[#E1ECE4] dark:border-[#2F4639] dark:bg-[#1E2E26] px-3 py-1 text-[11px] font-semibold text-[#3A5442] dark:text-[#98BE9F]">
+            <TinyLeafIcon className={`h-3 w-3 ${pullDistance >= 52 ? 'animate-leaf-bloom' : ''}`} />
+            {pullDistance >= 52 ? 'Release to refresh inbox' : 'Pull down to refresh'}
+          </span>
+        </div>
+      )}
+
+      {/* Page Header + Refresh Pill with Unfurling Leaf Bud */}
+      <div className="space-y-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-[#2D3430] dark:text-[#E8EFEA]">
               My Rides &amp; Inbox
             </h1>
             {pendingIncomingTotal > 0 && (
-              <span className="inline-flex items-center rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-bold text-white">
+              <span className="inline-flex items-center rounded-full bg-[#46604E] dark:bg-[#4E745B] px-2.5 py-0.5 text-xs font-bold text-white">
                 {pendingIncomingTotal} pending
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4] mt-0.5">
             Review incoming requests, open private chats, and manage your posted rides.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => void loadMyRides()}
+          onClick={triggerRefreshWithBloom}
           disabled={loading}
-          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-200 dark:hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+          className="botanical-btn relative inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-3.5 py-2 text-xs font-semibold text-[#2D3430] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] dark:hover:bg-[#1C2A24] disabled:opacity-60 cursor-pointer"
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw
+            className={`h-3.5 w-3.5 text-[#5E6B63] dark:text-[#7EA88B] transition-transform duration-500 ${
+              loading ? 'animate-spin' : blooming ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
           <span>Refresh</span>
+          <TinyLeafIcon
+            className={`h-3.5 w-3.5 absolute -top-2 -right-2 text-[#46604E] dark:text-[#7EA88B] ${
+              blooming ? 'animate-leaf-bloom' : ''
+            }`}
+          />
         </button>
       </div>
-
-      <PushAlertsBanner contextText="Turn on push alerts to know immediately when someone requests your ride or accepts your join request." />
 
       {error && (
         <div
           role="alert"
-          className="rounded-2xl border border-red-200 bg-red-50 dark:border-rose-800/60 dark:bg-rose-950/50 px-4 py-3 text-sm text-red-800 dark:text-rose-200 flex items-start gap-2.5"
+          className="rounded-2xl border border-[#E6B8B4] bg-[#F9EBE9] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] px-4 py-3 text-sm text-[#B8544E] dark:text-[#E08983] flex items-start gap-2.5"
         >
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{error}</span>
@@ -569,12 +648,19 @@ export function MyRidesView({
       )}
 
       {loading ? (
-        <div className="space-y-3" aria-busy="true" aria-label="Loading your rides and requests">
+        <div className="space-y-3.5" aria-busy="true" aria-label="Loading your rides and requests">
           {[1, 2].map((n) => (
             <div
               key={n}
-              className="h-36 rounded-3xl border border-slate-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/60 p-5 animate-pulse"
-            />
+              className="rounded-3xl border border-[rgba(71,95,78,0.12)] bg-[#F8F7F4]/90 dark:border-[#25362E] dark:bg-[#151F1B]/90 p-5 space-y-3 animate-pulse"
+            >
+              <div className="h-5 w-2/3 rounded-full bg-[#E1ECE4] dark:bg-[#1E2E26]" />
+              <div className="h-20 rounded-2xl bg-[#F1F5F2] dark:bg-[#1A2620]" />
+              <div className="flex gap-2">
+                <div className="h-9 w-28 rounded-xl bg-[#E1ECE4]/70 dark:bg-[#1E2E26]" />
+                <div className="h-9 w-20 rounded-xl bg-[#F9EBE9] dark:bg-[#2F1E1D]" />
+              </div>
+            </div>
           ))}
         </div>
       ) : (
@@ -582,7 +668,7 @@ export function MyRidesView({
           {/* Outgoing Requests & Accepted Chats */}
           {activeOutgoing.length > 0 && (
             <section aria-labelledby="outgoing-chats-heading" className="space-y-3">
-              <h2 id="outgoing-chats-heading" className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+              <h2 id="outgoing-chats-heading" className="text-sm font-semibold text-[#2D3430] dark:text-[#E8EFEA]">
                 Rides You Requested to Join ({activeOutgoing.length})
               </h2>
               <ul className="space-y-3">
@@ -596,21 +682,21 @@ export function MyRidesView({
                   return (
                     <li
                       key={req.id}
-                      className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-slate-800 dark:bg-slate-900/90 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3"
+                      className="rounded-3xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[#25362E] dark:bg-[#151F1B] p-4 sm:p-5 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] flex flex-wrap items-center justify-between gap-3"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900 dark:text-white">
+                          <span className="text-sm font-bold text-[#2D3430] dark:text-[#E8EFEA]">
                             {ride.display_name}
                           </span>
-                          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                          <span className="rounded-full bg-[#E1ECE4] dark:bg-[#1E2E26] px-2.5 py-0.5 text-[11px] font-semibold text-[#3A5442] dark:text-[#98BE9F]">
                             {posterYear.yearLabel}
                           </span>
                         </div>
-                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 break-words">
+                        <p className="text-sm font-semibold text-[#333A42] dark:text-[#E8EFEA] break-words">
                           {ride.origin} → {ride.destination}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                        <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
                           {formatIstDateTime(ride.departure_time)}
                         </p>
                       </div>
@@ -629,27 +715,27 @@ export function MyRidesView({
                               departureTimeIso: ride.departure_time,
                             })
                           }
-                          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:brightness-105 cursor-pointer"
+                          className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[#6D8B74] px-4 py-2 text-xs font-semibold text-white shadow-xs transition duration-200 hover:bg-[#5B7862] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
                         >
                           <MessageCircle className="h-4 w-4" aria-hidden="true" />
                           Open Chat
                         </button>
                       ) : req.status === 'pending' ? (
                         <div className="flex items-center gap-2">
-                          <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-950/60 dark:border-amber-800/60 dark:text-amber-200">
+                          <span className="rounded-full bg-[#F5EFE4] border border-[#E4D5B8] px-3 py-1 text-xs font-semibold text-[#7A6136] dark:bg-[#2A2419] dark:border-[#493D28] dark:text-[#DFC592]">
                             Pending
                           </span>
                           <button
                             type="button"
                             disabled={processingReqId === req.id}
                             onClick={() => void handleWithdrawOutgoing(req)}
-                            className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer"
+                            className="min-h-10 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-3 py-1.5 text-xs font-medium text-[#5E6B63] hover:bg-[#E1ECE4]/60 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#9EB0A4] dark:hover:bg-[#24362E] cursor-pointer"
                           >
                             Withdraw
                           </button>
                         </div>
                       ) : (
-                        <span className="rounded-full bg-slate-100 border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400">
+                        <span className="rounded-full bg-[#F9EBE9] border border-[#E6B8B4] px-3 py-1 text-xs font-semibold text-[#B8544E] dark:bg-[rgba(200,90,83,0.14)] dark:border-[#5C312E] dark:text-[#E08983]">
                           Declined
                         </span>
                       )}
@@ -662,17 +748,17 @@ export function MyRidesView({
 
           {/* Posted Rides */}
           {rides.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-slate-300 bg-white/90 dark:border-slate-700 dark:bg-slate-900/70 p-8 text-center">
-              <p className="text-base font-semibold text-slate-800 dark:text-slate-100">
+            <div className="rounded-3xl border border-dashed border-[rgba(71,95,78,0.28)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] p-8 text-center">
+              <p className="text-base font-semibold text-[#2D3430] dark:text-[#E8EFEA]">
                 You haven&apos;t posted any rides yet
               </p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
                 Post up to 3 active upcoming rides at a time.
               </p>
               <button
                 type="button"
                 onClick={onPostRideClick}
-                className="mt-4 min-h-11 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:brightness-105 cursor-pointer"
+                className="mt-4 min-h-11 inline-flex items-center justify-center rounded-xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
               >
                 Post a Ride
               </button>
@@ -680,12 +766,12 @@ export function MyRidesView({
           ) : (
             <div className="space-y-6">
               <section aria-labelledby="active-rides-heading" className="space-y-3">
-                <h2 id="active-rides-heading" className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                <h2 id="active-rides-heading" className="text-sm font-semibold text-[#2D3430] dark:text-[#E8EFEA]">
                   Your Posted Rides ({activeRides.length})
                 </h2>
 
                 {activeRides.length === 0 ? (
-                  <p className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/70 p-4 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="rounded-2xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[#25362E] dark:bg-[#151F1B] p-4 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
                     No active upcoming rides posted.
                   </p>
                 ) : (
@@ -695,10 +781,10 @@ export function MyRidesView({
 
               {pastRides.length > 0 && (
                 <section aria-labelledby="past-rides-heading" className="space-y-3">
-                  <h2 id="past-rides-heading" className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+                  <h2 id="past-rides-heading" className="text-sm font-semibold text-[#5E6B63] dark:text-[#9EB0A4]">
                     Expired Rides ({pastRides.length})
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-[#5E6B63] dark:text-[#8EA195]">
                     Rides, requests, and chats past departure + 2 hours are purged hourly.
                   </p>
                   <ul className="space-y-3">{pastRides.map((r) => renderRideCard(r, true))}</ul>
@@ -714,15 +800,15 @@ export function MyRidesView({
         ref={acceptDialogRef}
         aria-labelledby="accept-dialog-title"
         onClose={closeAcceptModal}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 p-6 shadow-2xl"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] p-6 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h1 id="accept-dialog-title" className="text-lg font-bold text-slate-900 dark:text-white">
+            <h1 id="accept-dialog-title" className="text-lg font-bold text-[#2D3430] dark:text-[#E8EFEA]">
               Accept &amp; Message
             </h1>
             {acceptTarget && (
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-[#5E6B63] dark:text-[#9EB0A4]">
                 Accepting {acceptTarget.request.requester_name} ({acceptTarget.request.requester_year_label})
               </p>
             )}
@@ -731,7 +817,7 @@ export function MyRidesView({
             type="button"
             aria-label="Close modal"
             onClick={closeAcceptModal}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1C2A24] dark:hover:text-[#E8EFEA] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -740,7 +826,7 @@ export function MyRidesView({
         {acceptError && (
           <div
             role="alert"
-            className="mt-3 rounded-xl border border-red-200 bg-red-50 dark:border-rose-800/60 dark:bg-rose-950/50 px-3.5 py-2 text-xs text-red-800 dark:text-rose-200"
+            className="mt-3 rounded-xl border border-[#E6B8B4] bg-[#F9EBE9] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] px-3.5 py-2 text-xs text-[#B8544E] dark:text-[#E08983]"
           >
             {acceptError}
           </div>
@@ -749,10 +835,10 @@ export function MyRidesView({
         <form onSubmit={(e) => void handleConfirmAccept(e)} className="mt-4 space-y-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor="accept-first-msg" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+              <label htmlFor="accept-first-msg" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
                 First Message (optional)
               </label>
-              <span className="text-xs text-slate-400">{firstMessage.length}/500</span>
+              <span className="text-xs text-[#5E6B63] dark:text-[#8EA195]">{firstMessage.length}/500</span>
             </div>
             <textarea
               id="accept-first-msg"
@@ -762,9 +848,9 @@ export function MyRidesView({
               value={firstMessage}
               onChange={(e) => setFirstMessage(e.target.value)}
               placeholder="Share your WhatsApp number or say hi..."
-              className="w-full rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-2xs focus:border-teal-700 focus:ring-2 focus:ring-teal-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
+              className="w-full rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-sm text-[#2D3430] placeholder:text-[#5E6B63]/65 shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[#2B3D34] dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195]"
             />
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-[#5E6B63] dark:text-[#9EB0A4]">
               Only visible inside your private 1-on-1 chat. Auto-deletes 2 hours after departure.
             </p>
           </div>
@@ -773,14 +859,14 @@ export function MyRidesView({
             <button
               type="button"
               onClick={closeAcceptModal}
-              className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+              className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={confirmingAccept}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:brightness-105 disabled:opacity-60 cursor-pointer"
+              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[#46604E] px-5 py-2 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] disabled:opacity-60 cursor-pointer"
             >
               {confirmingAccept && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {confirmingAccept ? 'Accepting...' : 'Confirm Accept'}
@@ -794,14 +880,14 @@ export function MyRidesView({
         ref={deleteDialogRef}
         aria-labelledby="delete-dialog-title"
         onClose={handleDeleteDialogClose}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 p-6 shadow-2xl"
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] p-6 shadow-2xl"
       >
-        <h1 id="delete-dialog-title" className="text-lg font-bold text-slate-900 dark:text-white">
+        <h1 id="delete-dialog-title" className="text-lg font-bold text-[#2D3430] dark:text-[#E8EFEA]">
           Delete this ride?
         </h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        <p className="mt-2 text-sm text-[#5E6B63] dark:text-[#9EB0A4] leading-relaxed">
           Deleting{' '}
-          <span className="font-semibold text-slate-800 dark:text-white">
+          <span className="font-semibold text-[#2D3430] dark:text-[#E8EFEA]">
             {pendingDeleteRide
               ? `${pendingDeleteRide.origin} → ${pendingDeleteRide.destination}`
               : 'this ride'}
@@ -816,7 +902,7 @@ export function MyRidesView({
             onClick={() => {
               deleteDialogRef.current?.close('cancel');
             }}
-            className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+            className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[#2B3D34] dark:bg-[#1C2A24] dark:text-[#E8EFEA] dark:hover:bg-[#24362E] cursor-pointer"
           >
             Cancel
           </button>
@@ -824,7 +910,7 @@ export function MyRidesView({
             type="button"
             disabled={deleting}
             onClick={() => void confirmDeleteRide()}
-            className="min-h-11 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60 cursor-pointer"
+            className="min-h-11 rounded-xl border border-[#E6B8B4] bg-[#F9EBE9] px-4 py-2 text-sm font-semibold text-[#B8544E] hover:bg-[#F4DFDC] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] dark:text-[#E08983] dark:hover:bg-[rgba(200,90,83,0.22)] disabled:opacity-60 cursor-pointer"
           >
             {deleting ? 'Deleting...' : 'Delete Ride'}
           </button>

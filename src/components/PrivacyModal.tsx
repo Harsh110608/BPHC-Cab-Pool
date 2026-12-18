@@ -33,18 +33,18 @@ export function PrivacyModal({ isOpen, onClose }: PrivacyModalProps) {
       ref={dialogRef}
       aria-labelledby="privacy-modal-title"
       onClose={handleClose}
-      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-slate-200/90 bg-white dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 p-6 shadow-2xl"
+      className="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] dark:border-[#2B3D34] dark:bg-[#151F1B] dark:text-[#E8EFEA] p-6 shadow-2xl"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-600 text-white shadow-xs">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#46604E] to-[#6D8B74] dark:from-[#4E745B] dark:to-[#7EA88B] text-white shadow-xs">
             <ShieldCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <h1 id="privacy-modal-title" className="text-lg font-bold text-slate-900 dark:text-white">
+            <h1 id="privacy-modal-title" className="text-lg font-bold text-[#2D3430] dark:text-[#E8EFEA]">
               How Your Privacy Works
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Zero-phone-number BPHC cab pooling</p>
+            <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4]">Zero-phone-number BPHC cab pooling</p>
           </div>
         </div>
 
@@ -53,48 +53,48 @@ export function PrivacyModal({ isOpen, onClose }: PrivacyModalProps) {
           autoFocus
           aria-label="Close privacy dialog"
           onClick={handleClose}
-          className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 cursor-pointer"
+          className="min-h-10 min-w-10 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#9EB0A4] dark:hover:bg-[#1E2E26] dark:hover:text-[#E8EFEA] cursor-pointer"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 
-      <ul className="mt-5 space-y-3.5 text-sm text-slate-700 dark:text-slate-300">
-        <li className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/60 p-3.5">
-          <Lock className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-400 mt-0.5" aria-hidden="true" />
+      <ul className="mt-5 space-y-3 text-sm text-[#333A42] dark:text-[#C8D6CD]">
+        <li className="flex items-start gap-3 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2] dark:border-[#25362E] dark:bg-[#1A2620] p-3.5">
+          <Lock className="h-5 w-5 shrink-0 text-[#46604E] dark:text-[#7EA88B] mt-0.5" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-slate-900 dark:text-white">Zero Stored Phone Numbers</p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+            <p className="font-semibold text-[#2D3430] dark:text-[#E8EFEA]">Zero Stored Phone Numbers</p>
+            <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4] mt-0.5 leading-relaxed">
               We never ask for or store your phone number when you sign up or post a ride.
             </p>
           </div>
         </li>
 
-        <li className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/60 p-3.5">
-          <MessageSquareLock className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-400 mt-0.5" aria-hidden="true" />
+        <li className="flex items-start gap-3 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2] dark:border-[#25362E] dark:bg-[#1A2620] p-3.5">
+          <MessageSquareLock className="h-5 w-5 shrink-0 text-[#46604E] dark:text-[#7EA88B] mt-0.5" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-slate-900 dark:text-white">Approval-Only Private Chat</p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+            <p className="font-semibold text-[#2D3430] dark:text-[#E8EFEA]">Approval-Only Private Chat</p>
+            <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4] mt-0.5 leading-relaxed">
               Nobody can message you until you manually review their verified BITS ID and click Accept.
             </p>
           </div>
         </li>
 
-        <li className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/60 p-3.5">
-          <Clock className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-400 mt-0.5" aria-hidden="true" />
+        <li className="flex items-start gap-3 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2] dark:border-[#25362E] dark:bg-[#1A2620] p-3.5">
+          <Clock className="h-5 w-5 shrink-0 text-[#46604E] dark:text-[#7EA88B] mt-0.5" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-slate-900 dark:text-white">Auto-Deleting Chats</p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+            <p className="font-semibold text-[#2D3430] dark:text-[#E8EFEA]">Auto-Deleting Chats</p>
+            <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4] mt-0.5 leading-relaxed">
               All ride requests and private chat messages are permanently wiped automatically 2 hours after the ride departs.
             </p>
           </div>
         </li>
 
-        <li className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/60 p-3.5">
-          <ShieldCheck className="h-5 w-5 shrink-0 text-teal-700 dark:text-teal-400 mt-0.5" aria-hidden="true" />
+        <li className="flex items-start gap-3 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2] dark:border-[#25362E] dark:bg-[#1A2620] p-3.5">
+          <ShieldCheck className="h-5 w-5 shrink-0 text-[#46604E] dark:text-[#7EA88B] mt-0.5" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-slate-900 dark:text-white">BPHC-Only &amp; Anti-Spam</p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+            <p className="font-semibold text-[#2D3430] dark:text-[#E8EFEA]">BPHC-Only &amp; Anti-Spam</p>
+            <p className="text-xs text-[#5E6B63] dark:text-[#9EB0A4] mt-0.5 leading-relaxed">
               Restricted strictly to @hyderabad.bits-pilani.ac.in accounts with a 5-requests/day limit and one-click ride reporting.
             </p>
           </div>
@@ -105,7 +105,7 @@ export function PrivacyModal({ isOpen, onClose }: PrivacyModalProps) {
         <button
           type="button"
           onClick={handleClose}
-          className="min-h-11 rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 cursor-pointer"
+          className="min-h-11 rounded-xl bg-[#46604E] px-5 py-2 text-sm font-semibold text-white transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4E745B] dark:hover:bg-[#5E886D] cursor-pointer"
         >
           Got it
         </button>

@@ -4,7 +4,7 @@
 @layer base {
   html {
     color-scheme: light;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -12,24 +12,31 @@
     color-scheme: dark;
   }
 
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  }
+
   body {
-    background-color: #f8fafc;
+    background-color: #EBF2EC;
     background-image:
-      radial-gradient(at 15% 0%, rgba(16, 185, 129, 0.09) 0px, transparent 50%),
-      radial-gradient(at 85% 5%, rgba(13, 148, 136, 0.08) 0px, transparent 45%),
-      radial-gradient(at 50% 100%, rgba(226, 232, 240, 0.45) 0px, transparent 55%);
+      radial-gradient(at 14% 0%, rgba(109, 139, 116, 0.14) 0px, transparent 52%),
+      radial-gradient(at 88% 8%, rgba(70, 96, 78, 0.10) 0px, transparent 48%),
+      linear-gradient(180deg, #EBF2EC 0%, #EFF4F0 100%);
     background-attachment: fixed;
-    color: #0f172a;
+    color: #2D3430;
     min-height: 100dvh;
   }
 
   html.dark body {
-    background-color: #050814;
+    background-color: #0E1512;
     background-image:
-      radial-gradient(at 15% 0%, rgba(16, 185, 129, 0.14) 0px, transparent 50%),
-      radial-gradient(at 85% 5%, rgba(13, 148, 136, 0.12) 0px, transparent 45%),
-      linear-gradient(180deg, #050814 0%, #0b1022 100%);
-    color: #f1f5f9;
+      radial-gradient(at 14% 0%, rgba(78, 116, 91, 0.16) 0px, transparent 50%),
+      radial-gradient(at 88% 8%, rgba(126, 168, 139, 0.10) 0px, transparent 46%),
+      linear-gradient(180deg, #0E1512 0%, #111A16 100%);
+    color: #E8EFEA;
   }
 
   /* Prevent iOS zoom on form inputs */
@@ -46,9 +53,9 @@
   textarea:-webkit-autofill,
   textarea:-webkit-autofill:hover,
   textarea:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
-    -webkit-text-fill-color: #0f172a;
-    caret-color: #0f172a;
+    -webkit-box-shadow: 0 0 0 1000px #F8F7F4 inset;
+    -webkit-text-fill-color: #2D3430;
+    caret-color: #2D3430;
   }
 
   html.dark input:-webkit-autofill,
@@ -57,46 +64,46 @@
   html.dark textarea:-webkit-autofill,
   html.dark textarea:-webkit-autofill:hover,
   html.dark textarea:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0 1000px #0f172a inset;
-    -webkit-text-fill-color: #f1f5f9;
-    caret-color: #f1f5f9;
+    -webkit-box-shadow: 0 0 0 1000px #101915 inset;
+    -webkit-text-fill-color: #E8EFEA;
+    caret-color: #E8EFEA;
   }
 
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid #46604E;
     outline-offset: 2px;
   }
 
   html.dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline-color: #2dd4bf;
+    outline-color: #7EA88B;
   }
 }
 
-/* Native modal dialog scroll containment (modern-web-guidance: dialog) */
+/* Native modal dialog scroll containment */
 dialog:modal {
   overscroll-behavior: contain;
 }
 
 dialog::backdrop {
-  background: rgb(15 23 42 / 0.55);
-  backdrop-filter: blur(4px);
+  background: rgb(45 52 48 / 0.42);
+  backdrop-filter: blur(5px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
 html.dark dialog::backdrop {
-  background: rgb(2 6 23 / 0.78);
+  background: rgb(8 13 11 / 0.72);
 }
 
 /* Post-interaction validation styling */
 .field-input:is(:user-invalid, .user-invalid-fallback) {
-  border-color: #dc2626;
-  background-color: #fef2f2;
+  border-color: #B8544E;
+  background-color: #F9EBE9;
 }
 
 html.dark .field-input:is(:user-invalid, .user-invalid-fallback) {
-  border-color: rgba(244, 63, 94, 0.7);
-  background-color: rgba(136, 19, 55, 0.25);
+  border-color: rgba(224, 137, 131, 0.7);
+  background-color: rgba(200, 90, 83, 0.14);
 }
 
 .field-input:is(:user-invalid, .user-invalid-fallback) + .field-error {
@@ -105,6 +112,68 @@ html.dark .field-input:is(:user-invalid, .user-invalid-fallback) {
 
 .field-error {
   display: none;
+}
+
+/* Botanical Micro-Interactions */
+@keyframes leafSway {
+  0%,
+  100% {
+    transform: rotate(-0.5deg);
+  }
+  50% {
+    transform: rotate(0.5deg);
+  }
+}
+
+@keyframes leafBloom {
+  0% {
+    transform: scale(0.85) rotate(-12deg);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.16) rotate(8deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes leafFloat {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-2.5px) rotate(5deg);
+  }
+}
+
+.animate-leaf-sway {
+  animation: leafSway 8s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.animate-leaf-bloom {
+  animation: leafBloom 550ms ease-out;
+}
+
+.animate-leaf-float {
+  animation: leafFloat 3.4s ease-in-out infinite;
+}
+
+.botanical-btn {
+  transition:
+    transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 220ms ease,
+    opacity 180ms ease;
+}
+
+.botanical-btn:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 /* Visually hidden utility keeping focusable skip links accessible */
@@ -121,6 +190,16 @@ html.dark .field-input:is(:user-invalid, .user-invalid-fallback) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-leaf-sway,
+  .animate-leaf-bloom,
+  .animate-leaf-float {
+    animation: none !important;
+  }
+
+  .botanical-btn {
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
   *,
   *::before,
   *::after {

@@ -14,6 +14,58 @@ export type Database = {
   }
   public: {
     Tables: {
+      notifications: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          is_read: boolean
+          request_id: string | null
+          ride_id: string
+          title: string
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          request_id?: string | null
+          ride_id: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          request_id?: string | null
+          ride_id?: string
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "ride_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_ride_id_fkey"
+            columns: ["ride_id"]
+            isOneToOne: false
+            referencedRelation: "rides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       private_email_config: {
         Row: {
           key: string
@@ -319,6 +371,10 @@ export type Database = {
       }
       hook_restrict_campus_email: { Args: { event: Json }; Returns: Json }
       is_campus_student: { Args: Record<PropertyKey, never>; Returns: boolean }
+      purge_expired_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       purge_expired_rides: {
         Args: Record<PropertyKey, never>
         Returns: undefined

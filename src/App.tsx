@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { CheckCircle2, X } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
+import { BotanicalMarginSprigs } from './components/BotanicalDecor';
 import { ChatModal, type ActiveChatTarget } from './components/ChatModal';
 import { FindRidesView } from './components/FindRidesView';
 import { Footer } from './components/Footer';
@@ -10,7 +11,9 @@ import { NavBar, type AppTab } from './components/NavBar';
 import { PostRideView } from './components/PostRideView';
 import { PrivacyModal } from './components/PrivacyModal';
 import { ProfileSetupModal, type ProfileRow } from './components/ProfileSetupModal';
+import { SettingsModal } from './components/SettingsModal';
 import { FiltersProvider, clearStoredFilters, useRideFilters } from './context/FiltersContext';
+import { NotificationsProvider } from './context/NotificationsContext';
 import { PushAlertsProvider, usePushAlerts } from './context/PushAlertsContext';
 import { PwaInstallProvider } from './context/PwaInstallContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -83,6 +86,7 @@ function AppShell() {
 
   const [activeChat, setActiveChat] = useState<ActiveChatTarget | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -231,8 +235,8 @@ function AppShell() {
   if (!authReady || (session && profileLoading && !profile)) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-4">
-        <div className="rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 px-5 py-3 shadow-sm">
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+        <div className="rounded-2xl bg-[#F8F7F4] dark:bg-[#151F1B] border border-[rgba(71,95,78,0.14)] dark:border-[#25362E] px-5 py-3 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)]">
+          <p className="text-sm font-medium text-[#5E6B63] dark:text-[#9EB0A4]">
             Loading your campus session...
           </p>
         </div>
@@ -274,92 +278,100 @@ function AppShell() {
 
   return (
     <PushAlertsProvider userId={profile.user_id} onStatusToast={showToast}>
-      <div className="min-h-dvh flex flex-col pb-24 sm:pb-8">
-        <a
-          href="#main-content"
-          className="visually-hidden fixed left-3 top-3 z-50 rounded-lg bg-slate-900 dark:bg-teal-500 px-3 py-2 text-xs font-semibold text-white dark:text-slate-950"
-        >
-          Skip to main content
-        </a>
+      <NotificationsProvider userId={profile.user_id}>
+        <div className="relative min-h-dvh flex flex-col pb-24 md:pb-8">
+          <BotanicalMarginSprigs />
 
-        <SignedInNavBar
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
-          studentName={profile.display_name}
-          yearLabel={myYearInfo.yearLabel}
-          pendingInboxCount={pendingInboxCount}
-          onSignOut={() => void handleSignOut()}
-        />
+          <a
+            href="#main-content"
+            className="visually-hidden fixed left-3 top-3 z-50 rounded-lg bg-[#46604E] dark:bg-[#7EA88B] px-3 py-2 text-xs font-semibold text-white dark:text-[#0E1512]"
+          >
+            Skip to main content
+          </a>
 
-      {/* Accessible Non-Blocking Toast Region */}
-      <div
-        role="region"
-        aria-label="Notifications"
-        aria-live="polite"
-        className="fixed bottom-20 sm:bottom-6 right-4 z-30 max-w-sm"
-      >
-        {toastMessage && !activeChat && !privacyOpen && (
-          <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 dark:border-emerald-700/60 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-3 text-xs font-semibold text-slate-800 dark:text-slate-100 shadow-lg">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            <span>{toastMessage}</span>
-            <button
-              type="button"
-              aria-label="Dismiss notification"
-              onClick={() => setToastMessage(null)}
-              className="ml-1 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+          <SignedInNavBar
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            studentName={profile.display_name}
+            yearLabel={myYearInfo.yearLabel}
+            pendingInboxCount={pendingInboxCount}
+            onOpenSettings={() => setSettingsOpen(true)}
+            onNavigateToMyRides={() => setActiveTab('my-rides')}
+            onSignOut={() => void handleSignOut()}
+          />
+
+          {/* Accessible Non-Blocking Toast Region */}
+          <div
+            role="region"
+            aria-label="Notifications"
+            aria-live="polite"
+            className="fixed bottom-20 md:bottom-6 right-4 z-30 max-w-sm"
+          >
+            {toastMessage && !activeChat && !privacyOpen && !settingsOpen && (
+              <div className="flex items-center gap-2.5 rounded-2xl border border-[#C6DBC9] dark:border-[#2F4639] bg-[#F8F7F4]/95 dark:bg-[#151F1B]/95 backdrop-blur-md px-4 py-3 text-xs font-semibold text-[#2D3430] dark:text-[#E8EFEA] shadow-[0_10px_28px_-8px_rgba(45,52,48,0.16)]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#7EA88B]" aria-hidden="true" />
+                <span>{toastMessage}</span>
+                <button
+                  type="button"
+                  aria-label="Dismiss notification"
+                  onClick={() => setToastMessage(null)}
+                  className="ml-1 rounded-lg p-1 text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#8EA195] dark:hover:bg-[#1E2E26] dark:hover:text-[#E8EFEA] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
-        )}
-      </div>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
-        {activeTab === 'find' && (
-          <FindRidesView
-            key={feedRefreshKey}
-            profile={profile}
-            onPostRideClick={() => setActiveTab('post')}
-            onManageMyRidesClick={() => setActiveTab('my-rides')}
-            onOpenChat={setActiveChat}
-            onStatusToast={showToast}
-          />
-        )}
+          <main id="main-content" tabIndex={-1} className="relative z-10 mx-auto w-full max-w-4xl flex-1 px-4 py-6">
+            {activeTab === 'find' && (
+              <FindRidesView
+                key={feedRefreshKey}
+                profile={profile}
+                onPostRideClick={() => setActiveTab('post')}
+                onManageMyRidesClick={() => setActiveTab('my-rides')}
+                onOpenChat={setActiveChat}
+                onStatusToast={showToast}
+              />
+            )}
 
-        {activeTab === 'post' && (
-          <PostRideView
-            profile={profile}
-            onRideCreated={(msg) => {
-              setFeedRefreshKey((k) => k + 1);
-              showToast(msg);
-            }}
-            onGoToMyRides={() => setActiveTab('my-rides')}
-            onOpenChat={setActiveChat}
-            onStatusToast={showToast}
-          />
-        )}
+            {activeTab === 'post' && (
+              <PostRideView
+                profile={profile}
+                onRideCreated={(msg) => {
+                  setFeedRefreshKey((k) => k + 1);
+                  showToast(msg);
+                }}
+                onGoToMyRides={() => setActiveTab('my-rides')}
+                onOpenChat={setActiveChat}
+                onStatusToast={showToast}
+              />
+            )}
 
-        {activeTab === 'my-rides' && (
-          <MyRidesView
+            {activeTab === 'my-rides' && (
+              <MyRidesView
+                currentUserId={profile.user_id}
+                onPostRideClick={() => setActiveTab('post')}
+                onOpenChat={setActiveChat}
+                onRequestsUpdated={() => void refreshInboxCount(profile.user_id)}
+                onStatusToast={showToast}
+              />
+            )}
+          </main>
+
+          <Footer onOpenPrivacy={() => setPrivacyOpen(true)} />
+
+          <ChatModal
+            chatTarget={activeChat}
             currentUserId={profile.user_id}
-            onPostRideClick={() => setActiveTab('post')}
-            onOpenChat={setActiveChat}
-            onRequestsUpdated={() => void refreshInboxCount(profile.user_id)}
-            onStatusToast={showToast}
+            onClose={() => setActiveChat(null)}
           />
-        )}
-      </main>
 
-      <Footer onOpenPrivacy={() => setPrivacyOpen(true)} />
+          <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
-      <ChatModal
-        chatTarget={activeChat}
-        currentUserId={profile.user_id}
-        onClose={() => setActiveChat(null)}
-      />
-
-      <PrivacyModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
-      </div>
+          <PrivacyModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+        </div>
+      </NotificationsProvider>
     </PushAlertsProvider>
   );
 }
