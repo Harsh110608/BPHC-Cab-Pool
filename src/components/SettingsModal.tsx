@@ -10,7 +10,7 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
-  const { status, isIos, isStandalone, busy, handleAlertAction } = usePushAlerts();
+  const { status, isIos, isStandalone, busy, handleAlertAction, enableAlertsDirectly } = usePushAlerts();
   const { canInstall, isInstalled, triggerInstall } = usePwaInstall();
   const { isDark, toggleTheme } = useTheme();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -112,7 +112,14 @@ export function SettingsModal({ isOpen, onClose }: SettingsModalProps) {
             aria-checked={pushEnabled}
             aria-label="Toggle push notifications"
             disabled={busy || status === 'unsupported'}
-            onClick={() => void handleAlertAction()}
+            onClick={() => {
+              if (status !== 'enabled' && needsIosInstall) {
+                handleClose();
+                void enableAlertsDirectly();
+                return;
+              }
+              void handleAlertAction();
+            }}
             className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 cursor-pointer disabled:opacity-50 ${
               pushEnabled
                 ? 'border-[#46604E] bg-[#46604E] dark:border-[#4C8261] dark:bg-[#4C8261]'

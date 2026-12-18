@@ -20,13 +20,14 @@ interface PushAlertsContextValue {
   bannerDismissed: boolean;
   dismissBanner: () => void;
   handleAlertAction: () => Promise<void>;
+  enableAlertsDirectly: () => Promise<void>;
+  triggerContextualAlertPrompt: () => void;
   cleanupOnSignOut: () => Promise<void>;
 }
 
 const PushAlertsContext = createContext<PushAlertsContextValue | null>(null);
 
 const BANNER_DISMISSED_KEY = 'bphc_cab_pool_push_banner_dismissed';
-const PROMPT_SNOOZED_KEY = 'bphc_cab_pool_push_prompt_snoozed';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -96,6 +97,7 @@ export function PushAlertsProvider({
     }
   });
   const [onboardingPromptOpen, setOnboardingPromptOpen] = useState(false);
+  const [promptView, setPromptView] = useState<'offer' | 'ios_guide'>('offer');
   const [helpMode, setHelpMode] = useState<'ios_install' | 'blocked' | 'config_error' | null>(null);
   const [helpErrorText, setHelpErrorText] = useState<string | null>(null);
 
@@ -109,22 +111,12 @@ export function PushAlertsProvider({
     return () => standaloneQuery.removeEventListener('change', handleChange);
   }, []);
 
-  // Silently inspect existing permission + subscription on login (NEVER calls requestPermission on load)
+  // Silently inspect existing permission + subscription on login (NEVER calls requestPermission or opens popup on load)
   const syncExistingSubscription = useCallback(async () => {
     if (!userId) return;
 
-    let snoozed = false;
-    try {
-      snoozed = localStorage.getItem(PROMPT_SNOOZED_KEY) === '1';
-    } catch {
-      snoozed = false;
-    }
-
     if (isIos && !isStandalone) {
       setStatus('prompt');
-      if (!snoozed) {
-        setOnboardingPromptOpen(true);
-      }
       return;
     }
 
@@ -140,9 +132,6 @@ export function PushAlertsProvider({
 
     if (Notification.permission !== 'granted') {
       setStatus('prompt');
-      if (!snoozed) {
-        setOnboardingPromptOpen(true);
-      }
       return;
     }
 
@@ -151,9 +140,6 @@ export function PushAlertsProvider({
       const sub = await registration?.pushManager.getSubscription();
       if (!sub) {
         setStatus('prompt');
-        if (!snoozed) {
-          setOnboardingPromptOpen(true);
-        }
         return;
       }
 
@@ -175,7 +161,6 @@ export function PushAlertsProvider({
         setOnboardingPromptOpen(false);
       } else {
         setStatus('prompt');
-        if (!snoozed) setOnboardingPromptOpen(true);
       }
     } catch {
       setStatus('prompt');
@@ -208,14 +193,17 @@ export function PushAlertsProvider({
     }
   }, [helpMode]);
 
-  const snoozeOnboardingPrompt = useCallback(() => {
+  const closeContextualPrompt = useCallback(() => {
     setOnboardingPromptOpen(false);
-    try {
-      localStorage.setItem(PROMPT_SNOOZED_KEY, '1');
-    } catch {
-      // Ignore storage errors
-    }
+    setPromptView('offer');
   }, []);
+
+  const triggerContextualAlertPrompt = useCallback(() => {
+    if (!userId) return;
+    if (status === 'enabled' || status === 'unsupported') return;
+    setPromptView('offer');
+    setOnboardingPromptOpen(true);
+  }, [userId, status]);
 
   const closeHelpModal = useCallback(() => {
     if (helpDialogRef.current) {
@@ -373,6 +361,16 @@ export function PushAlertsProvider({
     await subscribeThisDevice();
   }, [userId, status, subscribeThisDevice, onStatusToast]);
 
+  const enableAlertsDirectly = useCallback(async () => {
+    if (!userId || status === 'enabled' || status === 'unsupported') return;
+    if (isIos && !isStandalone) {
+      setPromptView('ios_guide');
+      setOnboardingPromptOpen(true);
+      return;
+    }
+    await subscribeThisDevice();
+  }, [userId, status, isIos, isStandalone, subscribeThisDevice]);
+
   return (
     <PushAlertsContext.Provider
       value={{
@@ -383,65 +381,133 @@ export function PushAlertsProvider({
         bannerDismissed,
         dismissBanner,
         handleAlertAction,
+        enableAlertsDirectly,
+        triggerContextualAlertPrompt,
         cleanupOnSignOut,
       }}
     >
       {children}
 
-      {/* Immediate Post-Login Botanical Notification Prompt */}
+      {/* Context-Triggered Instant Alerts Prompt */}
       <dialog
         ref={onboardingDialogRef}
         aria-labelledby="enable-alerts-prompt-title"
-        onClose={snoozeOnboardingPrompt}
+        onClose={closeContextualPrompt}
+        onClick={(e) => {
+          if (e.target === onboardingDialogRef.current) closeContextualPrompt();
+        }}
         className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-[#475F4E]/15 bg-[#F8F7F4] p-6 text-[#2D3430] shadow-[0_16px_40px_-10px_rgba(45,52,48,0.16)] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E1ECE4] text-[#3A5442] dark:bg-[#222926] dark:text-[#88B899]">
-              <Bell className="h-5 w-5" aria-hidden="true" />
+              {promptView === 'ios_guide' ? (
+                <Smartphone className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Bell className="h-5 w-5" aria-hidden="true" />
+              )}
             </div>
             <div>
               <h1 id="enable-alerts-prompt-title" className="text-base font-bold text-[#2D3430] dark:text-[#EEF3EF]">
-                Enable Ride Alerts
+                {promptView === 'ios_guide'
+                  ? 'Enable Alerts on iPhone'
+                  : "Don't miss your cab match!"}
               </h1>
               <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
-                Stay updated on your cab plans
+                {promptView === 'ios_guide'
+                  ? 'Quick 3-step Safari setup'
+                  : 'Instant push alerts'}
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            aria-label="Maybe later"
-            onClick={snoozeOnboardingPrompt}
+            aria-label="Not now"
+            onClick={closeContextualPrompt}
             className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <p className="mt-4 text-sm text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed">
-          Get instant alerts when someone requests to join your cab or accepts your ride.
-        </p>
+        {promptView === 'ios_guide' ? (
+          <>
+            <ol className="mt-4 space-y-2.5 text-xs text-[#2D3430] dark:text-[#EEF3EF]">
+              <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+                <Share className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
+                <span>
+                  1. Tap the <strong>Share</strong> button (square with upward arrow) at the bottom of Safari.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+                <PlusSquare className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
+                <span>
+                  2. Scroll down and tap <strong>Add to Home Screen</strong>.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+                <Bell className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
+                <span>
+                  3. Open <strong>BPHC Cab Pool</strong> from your Home Screen and tap <strong>Turn On Instant Alerts</strong>.
+                </span>
+              </li>
+            </ol>
 
-        <div className="mt-5 flex flex-col sm:flex-row-reverse items-stretch sm:items-center gap-2.5">
-          <button
-            type="button"
-            disabled={busy}
-            autoFocus
-            onClick={() => void subscribeThisDevice()}
-            className="botanical-btn min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-[#F8F7F4] shadow-sm hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 cursor-pointer"
-          >
-            {busy ? 'Enabling...' : 'Enable Notifications'}
-          </button>
-          <button
-            type="button"
-            onClick={snoozeOnboardingPrompt}
-            className="min-h-11 rounded-2xl px-4 py-2.5 text-sm font-medium text-[#5E6B63] transition hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF] cursor-pointer"
-          >
-            Maybe Later
-          </button>
-        </div>
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                autoFocus
+                onClick={closeContextualPrompt}
+                className="botanical-btn min-h-11 rounded-2xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-[#F8F7F4] hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mt-4 text-sm text-[#2D3430] dark:text-[#EEF3EF] leading-relaxed font-semibold">
+              <mark className="rounded bg-[#FDE047] px-1.5 py-0.5 font-extrabold text-[#111827]">
+                Don&apos;t rely on backup emails during peak travel!
+              </mark>{' '}
+              Turn on instant alerts right now so requests, approvals &amp; chats pop up live on your screen
+              {!isStandalone ? (
+                <>
+                  {' '}— and install our app via{' '}
+                  <strong>{isIos ? 'Safari Add to Home Screen' : 'Google Chrome'}</strong> for home-screen alerts.
+                </>
+              ) : (
+                '.'
+              )}
+            </p>
+
+            <div className="mt-5 flex flex-col sm:flex-row-reverse items-stretch sm:items-center gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                autoFocus
+                onClick={() => {
+                  if (isIos && !isStandalone) {
+                    setPromptView('ios_guide');
+                    return;
+                  }
+                  void subscribeThisDevice();
+                }}
+                className="botanical-btn min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-[#F8F7F4] shadow-sm hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 cursor-pointer"
+              >
+                {busy ? 'Turning On...' : 'Turn On Instant Alerts'}
+              </button>
+              <button
+                type="button"
+                onClick={closeContextualPrompt}
+                className="min-h-11 rounded-2xl px-4 py-2.5 text-sm font-medium text-[#5E6B63] transition hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF] cursor-pointer"
+              >
+                Not now
+              </button>
+            </div>
+          </>
+        )}
       </dialog>
 
       {/* Help / iOS Safari Guide Modal */}
@@ -490,22 +556,26 @@ export function PushAlertsProvider({
         </div>
 
         {helpMode === 'ios_install' ? (
-          <div className="mt-4 space-y-3 text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
-            <p className="leading-relaxed">
-              Tap <strong className="text-[#2D3430] dark:text-[#EEF3EF]">Share</strong> →{' '}
-              <strong className="text-[#2D3430] dark:text-[#EEF3EF]">Add to Home Screen</strong>, open{' '}
-              <strong className="text-[#2D3430] dark:text-[#EEF3EF]">BPHC Cabs</strong> from your Home Screen, then tap{' '}
-              <strong className="text-[#2D3430] dark:text-[#EEF3EF]">Enable Notifications</strong>.
-            </p>
-            <div className="flex items-center gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
-              <Share className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
-              <span>1. Tap Share at the bottom of Safari</span>
-            </div>
-            <div className="flex items-center gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
-              <PlusSquare className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
-              <span>2. Tap &apos;Add to Home Screen&apos;, then open BPHC Cabs</span>
-            </div>
-          </div>
+          <ol className="mt-4 space-y-2.5 text-xs text-[#2D3430] dark:text-[#EEF3EF]">
+            <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+              <Share className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
+              <span>
+                1. Tap the <strong>Share</strong> button (square with upward arrow) at the bottom of Safari.
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+              <PlusSquare className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
+              <span>
+                2. Scroll down and tap <strong>Add to Home Screen</strong>.
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+              <Bell className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
+              <span>
+                3. Open <strong>BPHC Cab Pool</strong> from your Home Screen and tap <strong>Turn On Instant Alerts</strong>.
+              </span>
+            </li>
+          </ol>
         ) : helpMode === 'blocked' ? (
           <p className="mt-4 text-xs text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed">
             Notifications are currently{' '}

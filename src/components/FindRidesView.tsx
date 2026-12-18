@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowLeftRight,
+  ArrowUpDown,
   Calendar,
   Clock,
   Flag,
@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useRideFilters, type RideFiltersState } from '../context/FiltersContext';
+import { usePushAlerts } from '../context/PushAlertsContext';
 import { computeAcademicYearInfo } from '../lib/academicYear';
 import {
   CUSTOM_LOCATION_OPTION,
@@ -59,6 +60,7 @@ export function FindRidesView({
   onStatusToast,
 }: FindRidesViewProps) {
   const { filters, setFilters, clearFilters, hasAnyActiveFilter } = useRideFilters();
+  const { triggerContextualAlertPrompt } = usePushAlerts();
   const [appliedFilters, setAppliedFilters] = useState<RideFiltersState>(filters);
   const [page, setPage] = useState(0);
   const [rides, setRides] = useState<SearchRideRow[]>([]);
@@ -78,7 +80,6 @@ export function FindRidesView({
   const [introNote, setIntroNote] = useState('');
   const [sendingRequest, setSendingRequest] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
-  const [justSentRequest, setJustSentRequest] = useState(false);
   const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const requestDialogRef = useRef<HTMLDialogElement>(null);
 
@@ -323,10 +324,10 @@ export function FindRidesView({
     }
 
     setRequestsByRide((prev) => ({ ...prev, [data.ride_id]: data }));
-    setJustSentRequest(true);
     setSendingRequest(false);
     closeRequestModal();
-    onStatusToast('Join request sent! You will get an email once accepted.');
+    onStatusToast('Join request sent! You will get notified once accepted.');
+    triggerContextualAlertPrompt();
   }
 
   async function handleWithdrawRequest(req: RideRequestRow) {
@@ -527,8 +528,8 @@ export function FindRidesView({
               </div>
             </div>
 
-            <div className="grid grid-cols-[20px_1fr] gap-3 items-center">
-              <div className="h-full min-h-9 flex justify-center" aria-hidden="true">
+            <div className="relative flex items-center justify-center min-h-9">
+              <div className="absolute left-0 inset-y-0 w-5 flex justify-center pointer-events-none" aria-hidden="true">
                 <div
                   className={`w-0.5 h-full border-l-2 border-dotted transition-colors duration-500 ${
                     bothLocationsFilled
@@ -539,22 +540,20 @@ export function FindRidesView({
                   }`}
                 />
               </div>
-              <div className="flex justify-center">
-                <button
-                  type="button"
-                  onClick={handleSwapLocations}
-                  aria-label="Swap origin and destination"
-                  className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
-                >
-                  <ArrowLeftRight
-                    className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899] transition-transform duration-300 ease-out ${
-                      swapRotated ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>Swap</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleSwapLocations}
+                aria-label="Swap origin and destination"
+                className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
+              >
+                <ArrowUpDown
+                  className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899] transition-transform duration-300 ease-out ${
+                    swapRotated ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Swap</span>
+              </button>
             </div>
 
             <div className="space-y-1.5">
@@ -753,12 +752,6 @@ export function FindRidesView({
           })}
         </div>
       </div>
-
-      {justSentRequest && (
-        <div className="rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4]/80 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#1F2629] px-4 py-2.5 text-xs text-[#3A5442] dark:text-[#A8CEB4]">
-          Tip: You can manage push alerts anytime from the Settings icon in the top bar.
-        </div>
-      )}
 
       {fetchError && (
         <div

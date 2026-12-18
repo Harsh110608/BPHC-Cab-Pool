@@ -19,7 +19,7 @@ import {
 import { computeAcademicYearInfo } from '../lib/academicYear';
 import { formatCoTravelersLabel, formatFlexibilityBadge } from '../lib/constants';
 import { supabase } from '../lib/supabase';
-import { formatIstDateTime } from '../lib/time';
+import { formatIstDateTime, isRideExpired } from '../lib/time';
 import type { Database } from '../types/database';
 import { ActiveChatTarget } from './ChatModal';
 
@@ -34,6 +34,7 @@ interface OutgoingRequestWithRide extends RideRequestRow {
     | 'origin'
     | 'destination'
     | 'departure_time'
+    | 'flexibility_mins'
     | 'poster_program_code'
     | 'poster_admission_year'
     | 'status'
@@ -95,7 +96,7 @@ export function MyRidesView({
       supabase
         .from('ride_requests')
         .select(
-          '*, rides(id, display_name, origin, destination, departure_time, poster_program_code, poster_admission_year, status)'
+          '*, rides(id, display_name, origin, destination, departure_time, flexibility_mins, poster_program_code, poster_admission_year, status)'
         )
         .eq('requester_id', currentUserId)
         .order('created_at', { ascending: false }),
@@ -359,9 +360,8 @@ export function MyRidesView({
     setPendingDeleteRide(null);
   }
 
-  const expiryCutoffMs = Date.now() - 2 * 60 * 60 * 1000;
-  const activeRides = rides.filter((r) => Date.parse(r.departure_time) > expiryCutoffMs);
-  const pastRides = rides.filter((r) => Date.parse(r.departure_time) <= expiryCutoffMs);
+  const activeRides = rides.filter((r) => !isRideExpired(r.departure_time, r.flexibility_mins));
+  const pastRides = rides.filter((r) => isRideExpired(r.departure_time, r.flexibility_mins));
 
   const pendingIncomingTotal = activeRides.reduce(
     (sum, ride) =>
@@ -370,7 +370,7 @@ export function MyRidesView({
   );
 
   const activeOutgoing = outgoingRequests.filter(
-    (req) => req.rides && Date.parse(req.rides.departure_time) > expiryCutoffMs
+    (req) => req.rides && !isRideExpired(req.rides.departure_time, req.rides.flexibility_mins)
   );
 
   function renderRideCard(ride: RideRow, isPast = false) {
@@ -779,7 +779,7 @@ export function MyRidesView({
                     Expired Rides ({pastRides.length})
                   </h2>
                   <p className="text-xs text-[#5E6B63] dark:text-[#9BA8A0]">
-                    Rides, requests, and chats past departure + 2 hours are purged hourly.
+                    Expired rides (past target time + window) are permanently purged 2 hours after expiry.
                   </p>
                   <ul className="space-y-3">{pastRides.map((r) => renderRideCard(r, true))}</ul>
                 </section>

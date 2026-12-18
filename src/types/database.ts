@@ -14,6 +14,64 @@ export type Database = {
   }
   public: {
     Tables: {
+      bug_reports: {
+        Row: {
+          created_at: string
+          current_screen: string | null
+          device_info: string | null
+          id: string
+          message: string
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_screen?: string | null
+          device_info?: string | null
+          id?: string
+          message: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          current_screen?: string | null
+          device_info?: string | null
+          id?: string
+          message?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      chat_email_cooldowns: {
+        Row: {
+          last_sent_at: string
+          recipient_id: string
+          ride_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_sent_at?: string
+          recipient_id: string
+          ride_id: string
+        }
+        Update: {
+          last_sent_at?: string
+          recipient_id?: string
+          ride_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_email_cooldowns_ride_id_fkey"
+            columns: ["ride_id"]
+            isOneToOne: false
+            referencedRelation: "rides"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           body: string
@@ -370,6 +428,7 @@ export type Database = {
         Returns: string
       }
       hook_restrict_campus_email: { Args: { event: Json }; Returns: Json }
+      is_bug_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_campus_student: { Args: Record<PropertyKey, never>; Returns: boolean }
       purge_expired_notifications: {
         Args: Record<PropertyKey, never>
@@ -378,6 +437,10 @@ export type Database = {
       purge_expired_rides: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      ride_expires_at: {
+        Args: { p_departure_time: string; p_flexibility_mins: number }
+        Returns: string
       }
       search_rides: {
         Args: {

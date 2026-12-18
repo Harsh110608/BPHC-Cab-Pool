@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { PlusSquare, Share, Smartphone, X } from 'lucide-react';
+import { Bell, PlusSquare, Share, Smartphone, X } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -118,24 +118,27 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
     <PwaInstallContext.Provider value={{ canInstall, isInstalled, triggerInstall }}>
       {children}
 
-      {/* iOS Safari 2-Step Install Guide Modal */}
+      {/* iOS Safari 3-Step Install Guide Modal */}
       <dialog
         ref={dialogRef}
         aria-labelledby="ios-install-title"
         onClose={closeIosGuide}
-        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+        onClick={(e) => {
+          if (e.target === dialogRef.current) closeIosGuide();
+        }}
+        className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-3xl border border-[#475F4E]/15 bg-[#F8F7F4] p-6 text-[#2D3430] shadow-2xl dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF]"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-600 text-white shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#E1ECE4] text-[#3A5442] dark:bg-[#222926] dark:text-[#88B899]">
               <Smartphone className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 id="ios-install-title" className="text-base font-bold text-slate-900 dark:text-white">
-                Install BPHC Cabs
+              <h1 id="ios-install-title" className="text-base font-bold text-[#2D3430] dark:text-[#EEF3EF]">
+                Install BPHC Cab Pool
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Add to your iPhone / iPad Home Screen
+              <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
+                3 quick steps on iPhone / iPad Safari
               </p>
             </div>
           </div>
@@ -144,25 +147,29 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
             type="button"
             aria-label="Close install guide"
             onClick={closeIosGuide}
-            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+            className="min-h-9 min-w-9 inline-flex items-center justify-center rounded-xl text-[#5E6B63] hover:bg-[#E1ECE4]/60 hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        <ol className="mt-4 space-y-3 text-xs text-slate-700 dark:text-slate-300">
-          <li className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
-            <Share className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400 mt-0.5" aria-hidden="true" />
+        <ol className="mt-4 space-y-2.5 text-xs text-[#2D3430] dark:text-[#EEF3EF]">
+          <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+            <Share className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
             <span>
-              <strong className="text-slate-900 dark:text-white">Step 1:</strong> Tap the{' '}
-              <strong className="text-slate-900 dark:text-white">Share</strong> icon at the bottom of Safari.
+              <strong>Step 1:</strong> Tap the <strong>Share</strong> button (square with upward arrow) at the bottom of Safari.
             </span>
           </li>
-          <li className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/70">
-            <PlusSquare className="h-4 w-4 shrink-0 text-teal-700 dark:text-teal-400 mt-0.5" aria-hidden="true" />
+          <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+            <PlusSquare className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
             <span>
-              <strong className="text-slate-900 dark:text-white">Step 2:</strong> Scroll down and tap{' '}
-              <strong className="text-slate-900 dark:text-white">&apos;Add to Home Screen&apos;</strong>.
+              <strong>Step 2:</strong> Scroll down and tap <strong>Add to Home Screen</strong> (then tap Add).
+            </span>
+          </li>
+          <li className="flex items-start gap-2.5 rounded-2xl border border-[#475F4E]/15 bg-[#F1F5F2] p-3 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]">
+            <Bell className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
+            <span>
+              <strong>Step 3:</strong> Open <strong>BPHC Cabs</strong> from your Home Screen and tap <strong>Turn On Instant Alerts</strong>.
             </span>
           </li>
         </ol>
@@ -172,7 +179,7 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
             type="button"
             autoFocus
             onClick={closeIosGuide}
-            className="min-h-11 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-teal-600 dark:hover:bg-teal-500 cursor-pointer"
+            className="botanical-btn min-h-11 rounded-2xl bg-[#46604E] px-5 py-2 text-xs font-semibold text-[#F8F7F4] hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
           >
             Got it
           </button>

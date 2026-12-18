@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowLeftRight,
+  ArrowUpDown,
   Calendar,
   CalendarClock,
   CheckCircle2,
   Clock,
   Loader2,
+  Lock,
   MapPin,
   MessageCircle,
   MessageSquareLock,
@@ -19,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useRideFilters } from '../context/FiltersContext';
+import { usePushAlerts } from '../context/PushAlertsContext';
 import { computeAcademicYearInfo } from '../lib/academicYear';
 import {
   CO_TRAVELER_PILLS,
@@ -68,6 +70,7 @@ export function PostRideView({
   onStatusToast,
 }: PostRideViewProps) {
   const { filters } = useRideFilters();
+  const { triggerContextualAlertPrompt } = usePushAlerts();
   const todayIst = getTodayIstDateString();
   const myYearInfo = computeAcademicYearInfo(profile.program_code, profile.admission_year);
   const allowedGenderPrefs = getAllowedGenderPrefs(
@@ -92,7 +95,7 @@ export function PostRideView({
   const [coTravelers, setCoTravelers] = useState<CoTravelerCount>(2);
   const [genderPref, setGenderPref] = useState<GenderPref>('Any');
 
-  const [displayName, setDisplayName] = useState(profile.display_name);
+  const displayName = profile.display_name;
   const [notes, setNotes] = useState('');
 
   const [swapRotated, setSwapRotated] = useState(false);
@@ -192,6 +195,7 @@ export function PostRideView({
       const okMsg = 'Ride posted! Students can now send you a join request.';
       setSuccessMessage(okMsg);
       onRideCreated(okMsg);
+      triggerContextualAlertPrompt();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Unexpected error while posting ride.');
     } finally {
@@ -385,6 +389,7 @@ export function PostRideView({
     setRequestsByRide((prev) => ({ ...prev, [data.ride_id]: data }));
     setRequestingMatchId(null);
     onStatusToast(`Join request sent to ${ride.display_name}!`);
+    triggerContextualAlertPrompt();
   }
 
   async function handlePostAnyway() {
@@ -421,12 +426,6 @@ export function PostRideView({
               View in My Rides
             </button>
           </div>
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4]/80 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#1F2629] px-4 py-2.5 text-xs text-[#3A5442] dark:text-[#A8CEB4]">
-          Tip: You can enable instant push notifications anytime in Settings.
         </div>
       )}
 
@@ -523,8 +522,8 @@ export function PostRideView({
               </div>
             </div>
 
-            <div className="grid grid-cols-[20px_1fr] gap-3 items-center">
-              <div className="h-full min-h-9 flex justify-center" aria-hidden="true">
+            <div className="relative flex items-center justify-center min-h-9">
+              <div className="absolute left-0 inset-y-0 w-5 flex justify-center pointer-events-none" aria-hidden="true">
                 <div
                   className={`w-0.5 h-full border-l-2 border-dotted transition-colors duration-500 ${
                     resolvedOrigin && resolvedDestination
@@ -535,22 +534,20 @@ export function PostRideView({
                   }`}
                 />
               </div>
-              <div className="flex justify-center">
-                <button
-                  type="button"
-                  onClick={handleSwapLocations}
-                  aria-label="Swap origin and destination"
-                  className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
-                >
-                  <ArrowLeftRight
-                    className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899] transition-transform duration-300 ease-out ${
-                      swapRotated ? 'rotate-180' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>Swap</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleSwapLocations}
+                aria-label="Swap origin and destination"
+                className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
+              >
+                <ArrowUpDown
+                  className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899] transition-transform duration-300 ease-out ${
+                    swapRotated ? 'rotate-180' : ''
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Swap</span>
+              </button>
             </div>
 
             <div className="space-y-1.5">
@@ -768,22 +765,43 @@ export function PostRideView({
             </h2>
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="post-name" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
-              Display Name <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
-            </label>
-            <input
-              id="post-name"
-              name="displayName"
-              type="text"
-              required
-              minLength={2}
-              maxLength={50}
-              autoComplete="given-name"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
-            />
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label htmlFor="post-name" className="flex items-center gap-1.5 text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+                  <span>Display Name</span>
+                  <Lock className="h-3.5 w-3.5 text-[#5E6B63] dark:text-[#88B899]" aria-hidden="true" />
+                </label>
+                <input
+                  id="post-name"
+                  name="displayName"
+                  type="text"
+                  readOnly
+                  aria-readonly="true"
+                  value={displayName}
+                  className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.14)] bg-[#F1F5F2] px-3.5 py-2.5 text-[#5E6B63] shadow-none cursor-not-allowed dark:border-[rgba(169,201,179,0.14)] dark:bg-[#1F2629] dark:text-[#A5B3AA]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="post-email" className="flex items-center gap-1.5 text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+                  <span>Verified Email</span>
+                  <Lock className="h-3.5 w-3.5 text-[#5E6B63] dark:text-[#88B899]" aria-hidden="true" />
+                </label>
+                <input
+                  id="post-email"
+                  name="verifiedEmail"
+                  type="email"
+                  readOnly
+                  aria-readonly="true"
+                  value={profile.email}
+                  className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.14)] bg-[#F1F5F2] px-3.5 py-2.5 text-[#5E6B63] shadow-none cursor-not-allowed dark:border-[rgba(169,201,179,0.14)] dark:bg-[#1F2629] dark:text-[#A5B3AA]"
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-[#5E6B63] dark:text-[#9BA8A0]">
+              Locked to your signed-in account to prevent ride spam or impersonation.
+            </p>
           </div>
 
           <div className="space-y-1.5">

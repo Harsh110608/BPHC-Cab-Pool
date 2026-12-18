@@ -85,7 +85,7 @@ export function PrivacyModal({ isOpen, onClose }: PrivacyModalProps) {
           <div>
             <p className="font-semibold text-[#2D3430] dark:text-[#EEF3EF]">Auto-Deleting Chats</p>
             <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA] mt-0.5 leading-relaxed">
-              All ride requests and private chat messages are permanently wiped automatically 2 hours after the ride departs.
+              Rides expire after their target time + time window, and all rides, requests, and private chat messages are permanently wiped 2 hours after expiry.
             </p>
           </div>
         </li>

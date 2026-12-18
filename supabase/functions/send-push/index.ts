@@ -1,14 +1,19 @@
 // Self-contained Supabase Edge Function: send-push
-// Hardened with timing-safe secret check, Web Push SSRF host allowlist, and per-user cap.
+// Supports request_created, request_accepted, chat_message, and bug_report with Web Push SSRF guard.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 
 interface PushWebhookPayload {
-  event?: 'request_created' | 'request_accepted';
+  event?: 'request_created' | 'request_accepted' | 'chat_message' | 'bug_report';
   request_id?: string;
   ride_id?: string;
   requester_id?: string;
+  sender_id?: string;
+  message_preview?: string;
+  bug_id?: string;
+  admin_user_id?: string;
+  device_info?: string;
 }
 
 interface PushSubscriptionRow {
@@ -85,11 +90,26 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const { event, request_id, ride_id, requester_id } = body;
+  const {
+    event,
+    request_id,
+    ride_id,
+    requester_id,
+    sender_id,
+    message_preview,
+    bug_id,
+    admin_user_id,
+    device_info,
+  } = body;
+
+  const isBugReportEvent = event === 'bug_report';
   if (
-    (event !== 'request_created' && event !== 'request_accepted') ||
-    !ride_id ||
-    !requester_id
+    (!isBugReportEvent &&
+      event !== 'request_created' &&
+      event !== 'request_accepted' &&
+      event !== 'chat_message') ||
+    (isBugReportEvent && !bug_id) ||
+    (!isBugReportEvent && (!ride_id || !requester_id || (event === 'chat_message' && !sender_id)))
   ) {
     return new Response(JSON.stringify({ error: 'Missing event fields' }), {
       status: 400,
@@ -103,57 +123,143 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: ride, error: rideError } = await admin
-    .from('rides')
-    .select('id, user_id, display_name, origin, destination')
-    .eq('id', ride_id)
-    .maybeSingle();
+  let targetUserId = '';
+  let notificationPayload: Record<string, unknown> = {};
 
-  if (rideError || !ride) {
-    return new Response(JSON.stringify({ error: 'Ride not found' }), {
-      status: 404,
-      headers: { 'Content-Type': 'application/json' },
-    });
-  }
-
-  let requesterName = 'A BPHC student';
-  if (request_id) {
-    const { data: reqRow } = await admin
-      .from('ride_requests')
-      .select('requester_name')
-      .eq('id', request_id)
+  if (isBugReportEvent) {
+    const { data: bugRow, error: bugError } = await admin
+      .from('bug_reports')
+      .select('id, message, device_info')
+      .eq('id', bug_id)
       .maybeSingle();
-    if (reqRow?.requester_name) {
-      requesterName = reqRow.requester_name;
+
+    if (bugError || !bugRow) {
+      return new Response(JSON.stringify({ error: 'Bug report not found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const adminEmailEnv = Deno.env.get('ADMIN_EMAIL')?.trim().toLowerCase() ?? '';
+    if (adminEmailEnv) {
+      const { data: adminProfile } = await admin
+        .from('profiles')
+        .select('user_id')
+        .ilike('email', adminEmailEnv)
+        .maybeSingle();
+      if (adminProfile?.user_id) {
+        targetUserId = adminProfile.user_id;
+      }
+    }
+
+    if (!targetUserId && typeof admin_user_id === 'string' && admin_user_id.trim()) {
+      targetUserId = admin_user_id.trim();
+    }
+
+    if (!targetUserId) {
+      return new Response(JSON.stringify({ sent: 0, pruned: 0 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    const rawSnippet =
+      (typeof bugRow.message === 'string' && bugRow.message) ||
+      (typeof message_preview === 'string' && message_preview) ||
+      'New glitch reported';
+    const cleanSnippet = rawSnippet.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 100);
+    const rawDevice =
+      (typeof bugRow.device_info === 'string' && bugRow.device_info) ||
+      (typeof device_info === 'string' && device_info) ||
+      '';
+    const cleanDevice = rawDevice.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 60);
+
+    notificationPayload = {
+      type: 'bug_report',
+      title: 'BPHC Cab Pool — New Glitch Report',
+      body: cleanDevice ? `${cleanSnippet} • ${cleanDevice}` : cleanSnippet,
+      url: '/BPHC-Cab-Pool/?bugs=open',
+      tag: `bug-report-${bug_id}`,
+    };
+  } else {
+    const { data: ride, error: rideError } = await admin
+      .from('rides')
+      .select('id, user_id, display_name, origin, destination')
+      .eq('id', ride_id)
+      .maybeSingle();
+
+    if (rideError || !ride) {
+      return new Response(JSON.stringify({ error: 'Ride not found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
+    let requesterName = 'A BPHC student';
+    if (request_id) {
+      const { data: reqRow } = await admin
+        .from('ride_requests')
+        .select('requester_name')
+        .eq('id', request_id)
+        .maybeSingle();
+      if (reqRow?.requester_name) {
+        requesterName = reqRow.requester_name;
+      }
+    }
+    if (requesterName === 'A BPHC student') {
+      const { data: requesterProfile } = await admin
+        .from('profiles')
+        .select('display_name')
+        .eq('user_id', requester_id)
+        .maybeSingle();
+      if (requesterProfile?.display_name) {
+        requesterName = requesterProfile.display_name;
+      }
+    }
+
+    const routeText = `${ride.origin} → ${ride.destination}`;
+    targetUserId = event === 'request_created' ? ride.user_id : requester_id!;
+
+    if (event === 'chat_message') {
+      if (sender_id !== ride.user_id && sender_id !== requester_id) {
+        return new Response(JSON.stringify({ error: 'Invalid chat sender' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      const isPosterSender = sender_id === ride.user_id;
+      targetUserId = isPosterSender ? requester_id! : ride.user_id;
+      const senderName = isPosterSender ? ride.display_name : requesterName;
+      const cleanPreview =
+        typeof message_preview === 'string' && message_preview.trim()
+          ? message_preview.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 120)
+          : `New message on ${routeText}`;
+
+      notificationPayload = {
+        type: 'chat_message',
+        title: `Message from ${senderName}`,
+        body: cleanPreview,
+        url: '/BPHC-Cab-Pool/?tab=my-rides',
+        tag: `chat-${request_id ?? ride_id}`,
+      };
+    } else if (event === 'request_created') {
+      notificationPayload = {
+        type: 'request_created',
+        title: 'New Cab Join Request',
+        body: `${requesterName} wants to join ${routeText}`,
+        url: '/BPHC-Cab-Pool/?tab=my-rides',
+        tag: `req-created-${request_id ?? ride_id}`,
+      };
+    } else {
+      notificationPayload = {
+        type: 'request_accepted',
+        title: 'Ride Request Accepted!',
+        body: `${ride.display_name} accepted your request for ${routeText}. Tap to open chat`,
+        url: '/BPHC-Cab-Pool/?tab=my-rides',
+        tag: `req-accepted-${request_id ?? ride_id}`,
+      };
     }
   }
-  if (requesterName === 'A BPHC student') {
-    const { data: requesterProfile } = await admin
-      .from('profiles')
-      .select('display_name')
-      .eq('user_id', requester_id)
-      .maybeSingle();
-    if (requesterProfile?.display_name) {
-      requesterName = requesterProfile.display_name;
-    }
-  }
-
-  const routeText = `${ride.origin} → ${ride.destination}`;
-  const targetUserId = event === 'request_created' ? ride.user_id : requester_id;
-  const notificationPayload =
-    event === 'request_created'
-      ? {
-          title: 'New Cab Join Request',
-          body: `${requesterName} wants to join ${routeText}`,
-          url: '/BPHC-Cab-Pool/',
-          tag: `req-created-${request_id ?? ride_id}`,
-        }
-      : {
-          title: 'Ride Request Accepted!',
-          body: `${ride.display_name} accepted your request for ${routeText}. Tap to open chat`,
-          url: '/BPHC-Cab-Pool/',
-          tag: `req-accepted-${request_id ?? ride_id}`,
-        };
 
   const { data: subs, error: subError } = await admin
     .from('push_subscriptions')

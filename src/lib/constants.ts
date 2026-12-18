@@ -1,4 +1,7 @@
 export const CAMPUS_EMAIL_DOMAIN = '@hyderabad.bits-pilani.ac.in';
+export const GOOGLE_CLIENT_ID =
+  (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim() ||
+  '428498694059-qbn0bms9m1ei7tv2742rfdtfn104ulto.apps.googleusercontent.com';
 
 export const PRESET_LOCATIONS = [
   'BPHC Campus (Main Gate)',

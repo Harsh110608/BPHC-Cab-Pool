@@ -115,3 +115,18 @@ export function formatRelativeTime(iso: string): string {
   const diffDays = Math.floor(diffHours / 24);
   return `${diffDays}d ago`;
 }
+
+/** Returns epoch ms when a ride expires (target departure_time + flexibility window). */
+export function getRideExpiryMs(departureIso: string, flexibilityMins?: number | null): number {
+  const depMs = Date.parse(departureIso);
+  if (Number.isNaN(depMs)) return 0;
+  const windowMins = Math.max(0, flexibilityMins ?? 60);
+  return depMs + windowMins * 60 * 1000;
+}
+
+/** True once the current time is past target departure_time + flexibility window. */
+export function isRideExpired(departureIso: string, flexibilityMins?: number | null): boolean {
+  const expiryMs = getRideExpiryMs(departureIso, flexibilityMins);
+  if (!expiryMs) return true;
+  return Date.now() >= expiryMs;
+}

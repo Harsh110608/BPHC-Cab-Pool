@@ -3,6 +3,8 @@ import type { Session } from '@supabase/supabase-js';
 import { CheckCircle2, X } from 'lucide-react';
 import { AuthGate } from './components/AuthGate';
 import { BotanicalMarginSprigs } from './components/BotanicalDecor';
+import { BugInboxModal } from './components/BugInboxModal';
+import { BugReportModal } from './components/BugReportModal';
 import { ChatModal, type ActiveChatTarget } from './components/ChatModal';
 import { FindRidesView } from './components/FindRidesView';
 import { Footer } from './components/Footer';
@@ -12,6 +14,7 @@ import { PostRideView } from './components/PostRideView';
 import { PrivacyModal } from './components/PrivacyModal';
 import { ProfileSetupModal, type ProfileRow } from './components/ProfileSetupModal';
 import { SettingsModal } from './components/SettingsModal';
+import { SmartAlertsTipBanner } from './components/SmartAlertsTipBanner';
 import { FiltersProvider, clearStoredFilters, useRideFilters } from './context/FiltersContext';
 import { NotificationsProvider } from './context/NotificationsContext';
 import { PushAlertsProvider, usePushAlerts } from './context/PushAlertsContext';
@@ -20,6 +23,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { computeAcademicYearInfo } from './lib/academicYear';
 import { isCampusEmail } from './lib/constants';
 import { supabase } from './lib/supabase';
+import { isRideExpired } from './lib/time';
 
 function extractDefaultName(session: Session): string {
   const meta = session.user.user_metadata as Record<string, unknown> | undefined;
@@ -80,13 +84,34 @@ function AppShell() {
   const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(() =>
     readOAuthErrorFromUrl()
   );
-  const [activeTab, setActiveTab] = useState<AppTab>('find');
+  const [activeTab, setActiveTab] = useState<AppTab>(() => {
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (tabParam === 'my-rides' || tabParam === 'post' || tabParam === 'find') {
+      return tabParam;
+    }
+    return 'find';
+  });
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('tab')) {
+      url.searchParams.delete('tab');
+      window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+    }
+  }, []);
   const [feedRefreshKey, setFeedRefreshKey] = useState(0);
   const [pendingInboxCount, setPendingInboxCount] = useState(0);
 
   const [activeChat, setActiveChat] = useState<ActiveChatTarget | null>(null);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [bugReportOpen, setBugReportOpen] = useState(false);
+  const [bugInboxOpen, setBugInboxOpen] = useState(false);
+  const [isBugAdmin, setIsBugAdmin] = useState(false);
+  const [openBugCount, setOpenBugCount] = useState(0);
+  const pendingBugsParamRef = useRef<boolean>(
+    new URLSearchParams(window.location.search).get('bugs') === 'open'
+  );
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -102,14 +127,14 @@ function AppShell() {
   }, []);
 
   const refreshInboxCount = useCallback(async (userId: string) => {
-    const expiryCutoff = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
     const { data: myRides } = await supabase
       .from('rides')
-      .select('id')
-      .eq('user_id', userId)
-      .gt('departure_time', expiryCutoff);
+      .select('id, departure_time, flexibility_mins')
+      .eq('user_id', userId);
 
-    const rideIds = (myRides ?? []).map((r) => r.id);
+    const rideIds = (myRides ?? [])
+      .filter((r) => !isRideExpired(r.departure_time, r.flexibility_mins))
+      .map((r) => r.id);
     if (rideIds.length === 0) {
       setPendingInboxCount(0);
       return;
@@ -122,6 +147,32 @@ function AppShell() {
       .eq('status', 'pending');
 
     setPendingInboxCount(count ?? 0);
+  }, []);
+
+  const refreshAdminBugState = useCallback(async () => {
+    const { data: adminFlag, error: rpcError } = await supabase.rpc('is_bug_admin');
+    if (rpcError || !adminFlag) {
+      setIsBugAdmin(false);
+      setOpenBugCount(0);
+      return;
+    }
+
+    setIsBugAdmin(true);
+    const { count } = await supabase
+      .from('bug_reports')
+      .select('id', { count: 'exact', head: true })
+      .eq('status', 'open');
+    setOpenBugCount(count ?? 0);
+
+    if (pendingBugsParamRef.current) {
+      pendingBugsParamRef.current = false;
+      setBugInboxOpen(true);
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('bugs')) {
+        url.searchParams.delete('bugs');
+        window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+      }
+    }
   }, []);
 
   const loadProfile = useCallback(
@@ -137,11 +188,12 @@ function AppShell() {
         setProfile(data ?? null);
         if (data) {
           void refreshInboxCount(userId);
+          void refreshAdminBugState();
         }
       }
       setProfileLoading(false);
     },
-    [refreshInboxCount]
+    [refreshInboxCount, refreshAdminBugState]
   );
 
   useEffect(() => {
@@ -189,6 +241,11 @@ function AppShell() {
         setActiveChat(null);
         setPendingInboxCount(0);
         setActiveTab('find');
+      } else if (event === 'SIGNED_IN') {
+        const tabParam = new URLSearchParams(window.location.search).get('tab');
+        if (!tabParam) {
+          setActiveTab('find');
+        }
       }
       void handleSession(nextSession);
     });
@@ -203,6 +260,25 @@ function AppShell() {
     if (!session || !profile) return;
     void refreshInboxCount(session.user.id);
   }, [activeTab, session, profile, refreshInboxCount]);
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const handleSwMessage = (event: MessageEvent<{ type?: string }>) => {
+      if (event.data?.type === 'OPEN_MY_RIDES') {
+        setActiveTab('my-rides');
+        if (session?.user.id) {
+          void refreshInboxCount(session.user.id);
+        }
+      } else if (event.data?.type === 'OPEN_BUG_INBOX' && isBugAdmin) {
+        setBugInboxOpen(true);
+        void refreshAdminBugState();
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handleSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+    };
+  }, [session?.user.id, isBugAdmin, refreshInboxCount, refreshAdminBugState]);
 
   useEffect(() => {
     if (!session) {
@@ -225,6 +301,11 @@ function AppShell() {
     clearStoredFilters();
     clearFilters();
     setActiveChat(null);
+    setBugReportOpen(false);
+    setBugInboxOpen(false);
+    setIsBugAdmin(false);
+    setOpenBugCount(0);
+    window.google?.accounts?.id?.disableAutoSelect();
     await supabase.auth.signOut();
     setSession(null);
     setProfile(null);
@@ -307,7 +388,7 @@ function AppShell() {
             aria-live="polite"
             className="fixed bottom-20 md:bottom-6 right-4 z-30 max-w-sm"
           >
-            {toastMessage && !activeChat && !privacyOpen && !settingsOpen && (
+            {toastMessage && !activeChat && !privacyOpen && !settingsOpen && !bugReportOpen && !bugInboxOpen && (
               <div className="flex items-center gap-2.5 rounded-2xl border border-[#C6DBC9] dark:border-[rgba(169,201,179,0.2)] bg-[#F8F7F4]/95 dark:bg-[#181D20]/96 backdrop-blur-md px-4 py-3 text-xs font-semibold text-[#2D3430] dark:text-[#EEF3EF] shadow-[0_10px_28px_-8px_rgba(45,52,48,0.16)]">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                 <span>{toastMessage}</span>
@@ -324,6 +405,8 @@ function AppShell() {
           </div>
 
           <main id="main-content" tabIndex={-1} className="relative z-10 mx-auto w-full max-w-4xl flex-1 px-4 py-6">
+            <SmartAlertsTipBanner />
+
             {activeTab === 'find' && (
               <FindRidesView
                 key={feedRefreshKey}
@@ -359,7 +442,13 @@ function AppShell() {
             )}
           </main>
 
-          <Footer onOpenPrivacy={() => setPrivacyOpen(true)} />
+          <Footer
+            onOpenPrivacy={() => setPrivacyOpen(true)}
+            onOpenBugReport={() => setBugReportOpen(true)}
+            isBugAdmin={isBugAdmin}
+            openBugCount={openBugCount}
+            onOpenBugInbox={() => setBugInboxOpen(true)}
+          />
 
           <ChatModal
             chatTarget={activeChat}
@@ -370,6 +459,34 @@ function AppShell() {
           <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
           <PrivacyModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+
+          <BugReportModal
+            isOpen={bugReportOpen}
+            userId={profile.user_id}
+            currentScreen={
+              activeTab === 'find'
+                ? 'Find a Ride'
+                : activeTab === 'post'
+                  ? 'Post a Ride'
+                  : 'My Rides & Inbox'
+            }
+            onSubmitted={(msg) => {
+              showToast(msg);
+              if (isBugAdmin) {
+                void refreshAdminBugState();
+              }
+            }}
+            onClose={() => setBugReportOpen(false)}
+          />
+
+          {isBugAdmin && (
+            <BugInboxModal
+              isOpen={bugInboxOpen}
+              onClose={() => setBugInboxOpen(false)}
+              onCountChange={setOpenBugCount}
+              onStatusToast={showToast}
+            />
+          )}
         </div>
       </NotificationsProvider>
     </PushAlertsProvider>

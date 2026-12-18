@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import { Car, Clock, Lock, MessageSquareLock, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Car, Clock, Loader2, Lock, MessageSquareLock, ShieldCheck } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import { GOOGLE_CLIENT_ID, isCampusEmail } from '../lib/constants';
 import { supabase } from '../lib/supabase';
+import type { GoogleCredentialResponse } from '../types/google-gsi';
 import { BotanicalMarginSprigs } from './BotanicalDecor';
 import { Footer } from './Footer';
-import { InstallAppButton } from './InstallAppButton';
 import { ThemeToggleButton } from './ThemeToggleButton';
 
 interface AuthGateProps {
@@ -12,35 +14,196 @@ interface AuthGateProps {
   onOpenPrivacy: () => void;
 }
 
+async function generateNoncePair(): Promise<{ rawNonce: string; hashedNonce: string }> {
+  const randomBytes = new Uint8Array(32);
+  crypto.getRandomValues(randomBytes);
+  const rawNonce = Array.from(randomBytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+  const encoded = new TextEncoder().encode(rawNonce);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', encoded);
+  const hashedNonce = Array.from(new Uint8Array(hashBuffer), (b) =>
+    b.toString(16).padStart(2, '0')
+  ).join('');
+
+  return { rawNonce, hashedNonce };
+}
+
+function decodeJwtEmail(credential: string): string | null {
+  try {
+    const parts = credential.split('.');
+    if (parts.length < 2) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const binary = window.atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    const json = new TextDecoder().decode(bytes);
+    const payload = JSON.parse(json) as { email?: unknown };
+    return typeof payload.email === 'string' ? payload.email : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthGate({
   accessDeniedMessage,
   onDismissError,
   onOpenPrivacy,
 }: AuthGateProps) {
+  const { isDark } = useTheme();
+  const [gsiReady, setGsiReady] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.google?.accounts?.id)
+  );
+  const [gsiLoadError, setGsiLoadError] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  async function handleGoogleSignIn() {
+  const buttonContainerRef = useRef<HTMLDivElement>(null);
+  const rawNonceRef = useRef<string>('');
+  const isDarkRef = useRef<boolean>(isDark);
+  isDarkRef.current = isDark;
+
+  const callbackRef = useRef<(response: GoogleCredentialResponse) => Promise<void>>(
+    async () => {}
+  );
+
+  const renderGsiButton = useCallback(async () => {
+    const googleId = window.google?.accounts?.id;
+    const container = buttonContainerRef.current;
+    if (!googleId || !container) return;
+
+    const { rawNonce, hashedNonce } = await generateNoncePair();
+    rawNonceRef.current = rawNonce;
+
+    googleId.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      nonce: hashedNonce,
+      auto_select: false,
+      ux_mode: 'popup',
+      callback: (response) => {
+        void callbackRef.current(response);
+      },
+    });
+
+    container.innerHTML = '';
+    googleId.renderButton(container, {
+      type: 'standard',
+      theme: isDarkRef.current ? 'filled_black' : 'outline',
+      size: 'large',
+      text: 'signin_with',
+      shape: 'pill',
+      width: 280,
+    });
+  }, []);
+
+  callbackRef.current = async (response: GoogleCredentialResponse) => {
+    const activeRawNonce = rawNonceRef.current;
     setSigningIn(true);
     setAuthError(null);
     onDismissError();
 
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin + import.meta.env.BASE_URL,
-        queryParams: {
-          hd: 'hyderabad.bits-pilani.ac.in',
-          prompt: 'select_account',
-        },
-      },
-    });
+    try {
+      if (!response?.credential || !activeRawNonce) {
+        setAuthError('Google sign-in did not return a valid credential. Please try again.');
+        await renderGsiButton();
+        return;
+      }
 
-    if (error) {
-      setAuthError(error.message || 'Unable to start Google sign-in. Please try again.');
+      const tokenEmail = decodeJwtEmail(response.credential);
+      if (tokenEmail && !isCampusEmail(tokenEmail)) {
+        setAuthError('Please sign in with your @hyderabad.bits-pilani.ac.in account');
+        await renderGsiButton();
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithIdToken({
+        provider: 'google',
+        token: response.credential,
+        nonce: activeRawNonce,
+      });
+
+      if (error || !data.session) {
+        setAuthError(error?.message || 'Unable to sign in with Google. Please try again.');
+        await renderGsiButton();
+        return;
+      }
+
+      if (!isCampusEmail(data.session.user.email)) {
+        await supabase.auth.signOut();
+        setAuthError('Please sign in with your @hyderabad.bits-pilani.ac.in account');
+        await renderGsiButton();
+      }
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Unexpected sign-in error. Please try again.'
+      );
+      await renderGsiButton();
+    } finally {
       setSigningIn(false);
     }
-  }
+  };
+
+  // Wait cleanly for https://accounts.google.com/gsi/client to load
+  useEffect(() => {
+    if (window.google?.accounts?.id) {
+      setGsiReady(true);
+      return;
+    }
+
+    let attempts = 0;
+    const maxAttempts = 80;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (window.google?.accounts?.id) {
+        window.clearInterval(timer);
+        setGsiReady(true);
+      } else if (attempts >= maxAttempts) {
+        window.clearInterval(timer);
+        setGsiLoadError(true);
+      }
+    }, 100);
+
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Re-initialize with a fresh Web Crypto nonce on mount and theme changes
+  useEffect(() => {
+    if (!gsiReady) return;
+    let canceled = false;
+
+    void (async () => {
+      const googleId = window.google?.accounts?.id;
+      const container = buttonContainerRef.current;
+      if (!googleId || !container) return;
+
+      const { rawNonce, hashedNonce } = await generateNoncePair();
+      if (canceled) return;
+      rawNonceRef.current = rawNonce;
+
+      googleId.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        nonce: hashedNonce,
+        auto_select: false,
+        ux_mode: 'popup',
+        callback: (response) => {
+          void callbackRef.current(response);
+        },
+      });
+
+      container.innerHTML = '';
+      googleId.renderButton(container, {
+        type: 'standard',
+        theme: isDark ? 'filled_black' : 'outline',
+        size: 'large',
+        text: 'signin_with',
+        shape: 'pill',
+        width: 280,
+      });
+    })();
+
+    return () => {
+      canceled = true;
+    };
+  }, [gsiReady, isDark]);
 
   const displayError = accessDeniedMessage || authError;
 
@@ -64,7 +227,6 @@ export function AuthGate({
               </div>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <InstallAppButton compactOnMobile />
               <ThemeToggleButton compact />
             </div>
           </div>
@@ -83,20 +245,29 @@ export function AuthGate({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={signingIn}
-            className="botanical-btn w-full min-h-12 flex items-center justify-center gap-2.5 rounded-2xl bg-[#46604E] px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#EA4335"
-                d="M12 10.2v3.9h5.5c-.2 1.2-1.4 3.6-5.5 3.6-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"
-              />
-            </svg>
-            {signingIn ? 'Redirecting to Google...' : 'Sign in with Campus Google'}
-          </button>
+          {/* Official Google Identity Services Button */}
+          <div className="flex flex-col items-center justify-center min-h-12">
+            {gsiLoadError ? (
+              <div className="w-full rounded-2xl border border-[#E6B8B4] bg-[#F9EBE9] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] px-4 py-3 text-xs text-[#B8544E] dark:text-[#E08983] text-center">
+                Google Sign-In could not load. Please check your connection or disable script blockers, then refresh the page.
+              </div>
+            ) : (
+              <>
+                {(!gsiReady || signingIn) && (
+                  <div className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    <span>{signingIn ? 'Verifying campus sign-in...' : 'Loading Google Sign-In...'}</span>
+                  </div>
+                )}
+                <div
+                  ref={buttonContainerRef}
+                  className={`flex justify-center transition-opacity ${
+                    signingIn ? 'opacity-50 pointer-events-none' : 'opacity-100'
+                  }`}
+                />
+              </>
+            )}
+          </div>
 
           <p className="mt-3 text-center text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
             Restricted strictly to{' '}
@@ -105,6 +276,15 @@ export function AuthGate({
             </span>{' '}
             accounts.
           </p>
+
+          <div className="mt-3 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2]/80 dark:border-[rgba(169,201,179,0.12)] dark:bg-[#1F2629]/75 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#5E6B63] dark:text-[#98A69E] space-y-1">
+            <p>
+              • Only your <strong className="font-medium text-[#2D3430] dark:text-[#D5DFD8]">name and BITS email</strong> are shared to verify campus students and match your batch — zero access to your Gmail, Drive, or personal data.
+            </p>
+            <p>
+              • All rides and chats auto-delete <strong className="font-medium text-[#2D3430] dark:text-[#D5DFD8]">2 hours after departure</strong>.
+            </p>
+          </div>
 
           <div className="mt-7 border-t border-[rgba(71,95,78,0.14)] dark:border-[rgba(169,201,179,0.14)] pt-5 space-y-3">
             <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[#5E6B63] dark:text-[#9BA8A0]">
@@ -126,7 +306,7 @@ export function AuthGate({
               <li className="flex items-start gap-2.5">
                 <Clock className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
                 <span>
-                  All rides, requests, and chat messages auto-delete 2 hours after departure.
+                  All rides, requests, and chat messages auto-delete 2 hours after the ride expires.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">

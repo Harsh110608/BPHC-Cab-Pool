@@ -1,4 +1,5 @@
-import { Car, ListChecks, LogOut, PlusCircle, Search, Settings } from 'lucide-react';
+import { BellRing, Car, ListChecks, LogOut, PlusCircle, Search, Settings } from 'lucide-react';
+import { usePushAlerts } from '../context/PushAlertsContext';
 import { NotificationBell } from './NotificationBell';
 
 export type AppTab = 'find' | 'post' | 'my-rides';
@@ -30,6 +31,9 @@ export function NavBar({
   onNavigateToMyRides,
   onSignOut,
 }: NavBarProps) {
+  const { status: pushStatus, busy: pushBusy, enableAlertsDirectly } = usePushAlerts();
+  const showHeaderEnableAlerts = pushStatus !== 'enabled' && pushStatus !== 'unsupported';
+
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-[rgba(71,95,78,0.12)] bg-[#F8F7F4]/88 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#0D1210]/90 backdrop-blur-md">
@@ -121,8 +125,23 @@ export function NavBar({
             })}
           </nav>
 
-          {/* Right Decluttered 3-Control Cluster (Bell, Settings with Theme+Push inside, Sign out) */}
+          {/* Right Control Cluster: Turn On Alerts (only while OFF) + Bell + Settings + Sign out */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {showHeaderEnableAlerts && (
+              <button
+                type="button"
+                disabled={pushBusy}
+                onClick={() => void enableAlertsDirectly()}
+                aria-label="Turn on instant alerts"
+                title="Turn on instant alerts"
+                className="botanical-btn min-h-9 sm:min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#46604E] px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold text-[#F8F7F4] shadow-2xs hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 whitespace-nowrap cursor-pointer shrink-0"
+              >
+                <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{pushBusy ? 'Enabling...' : 'Turn On Alerts'}</span>
+                <span className="sm:hidden">Alerts</span>
+              </button>
+            )}
+
             <NotificationBell onNavigateToMyRides={onNavigateToMyRides} />
 
             <button

@@ -43,16 +43,41 @@ self.addEventListener('push', (event) => {
       ? payload.tag.trim().slice(0, 80)
       : 'bphc-cab-pool-alert';
 
-  // Always wrap showNotification inside event.waitUntil for iOS Safari Web Push compliance
+  const isChatMessage =
+    payload.type === 'chat_message' || tag.startsWith('chat-');
+
+  // Wrap async client visibility check + showNotification inside event.waitUntil
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      icon: DEFAULT_ICON,
-      badge: DEFAULT_ICON,
-      data: { url },
-      tag,
-      renotify: true,
-    })
+    (async () => {
+      const windowClients = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      });
+
+      const visibleClients = windowClients.filter(
+        (client) => client.visibilityState === 'visible' || client.focused === true
+      );
+
+      // Suppress popup notifications for incoming chat messages while user is active on the app
+      if (isChatMessage && visibleClients.length > 0) {
+        for (const client of visibleClients) {
+          client.postMessage({
+            type: 'CHAT_PUSH_RECEIVED',
+            payload: { title, body, url, tag },
+          });
+        }
+        return;
+      }
+
+      await self.registration.showNotification(title, {
+        body,
+        icon: DEFAULT_ICON,
+        badge: DEFAULT_ICON,
+        data: { url },
+        tag,
+        renotify: true,
+      });
+    })()
   );
 });
 
@@ -68,9 +93,14 @@ self.addEventListener('notificationclick', (event) => {
         includeUncontrolled: true,
       });
 
+      const messageType = targetUrl.includes('bugs=open')
+        ? 'OPEN_BUG_INBOX'
+        : 'OPEN_MY_RIDES';
+
       for (const client of windowClients) {
         if (client.url.includes(APP_BASE_PATH) && 'focus' in client) {
           await client.focus();
+          client.postMessage({ type: messageType, url: targetUrl });
           return;
         }
       }

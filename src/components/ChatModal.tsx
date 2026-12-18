@@ -266,7 +266,7 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
           <div className="shrink-0 border-b border-[#C6DBC9] bg-[#E1ECE4]/80 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#1F2629] px-4 py-2 text-[11px] text-[#3A5442] dark:text-[#A8CEB4] flex items-center gap-2">
             <Lock className="h-3.5 w-3.5 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
             <span>
-              Private chat between you and {chatTarget.partnerName}. Messages auto-delete automatically when this ride expires.
+              Private chat between you and {chatTarget.partnerName}. Messages auto-delete 2 hours after this ride expires.
             </span>
           </div>
 

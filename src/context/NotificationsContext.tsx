@@ -35,7 +35,7 @@ function isRideStillActive(ride: RideSnippet | null): boolean {
   if (!ride) return false;
   const depMs = Date.parse(ride.departure_time);
   if (Number.isNaN(depMs)) return false;
-  const windowMs = Math.max(120, ride.flexibility_mins ?? 60) * 60 * 1000;
+  const windowMs = Math.max(0, ride.flexibility_mins ?? 60) * 60 * 1000;
   return depMs + windowMs > Date.now();
 }
 
