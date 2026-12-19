@@ -33,6 +33,7 @@ import { supabase } from '../lib/supabase';
 import {
   formatIstDateTime,
   getIstDayBoundsIso,
+  getMaxIstDateString,
   getTodayIstDateString,
   istDateTimeToIso,
 } from '../lib/time';
@@ -98,6 +99,7 @@ export function FindRidesView({
   const reportDialogRef = useRef<HTMLDialogElement>(null);
 
   const todayIst = getTodayIstDateString();
+  const maxIstDate = getMaxIstDateString(3);
   const myYearInfo = computeAcademicYearInfo(profile.program_code, profile.admission_year);
   const exclusiveGenderOption = profile.gender === 'female' ? 'Female Only' : 'Male Only';
 
@@ -270,10 +272,15 @@ export function FindRidesView({
 
   function handleApplyFilters(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    let clampedDate = filters.date;
+    if (clampedDate && clampedDate > maxIstDate) {
+      clampedDate = maxIstDate;
+      onStatusToast('Search date adjusted to maximum 3 months ahead.');
+    }
     const nextFilters =
-      filters.targetTime && !filters.date
+      filters.targetTime && !clampedDate
         ? { ...filters, date: todayIst }
-        : { ...filters };
+        : { ...filters, date: clampedDate };
     setFilters(nextFilters);
     setPage(0);
     setAppliedFilters(nextFilters);
@@ -680,8 +687,15 @@ export function FindRidesView({
                 name="date"
                 type="date"
                 min={todayIst}
+                max={maxIstDate}
                 value={filters.date}
-                onChange={(e) => setFilters((prev) => ({ ...prev, date: e.target.value }))}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFilters((prev) => ({
+                    ...prev,
+                    date: val && val > maxIstDate ? maxIstDate : val,
+                  }));
+                }}
                 className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
               />
             </div>

@@ -15,6 +15,8 @@ import { PrivacyModal } from './components/PrivacyModal';
 import { ProfileSetupModal, type ProfileRow } from './components/ProfileSetupModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SmartAlertsTipBanner } from './components/SmartAlertsTipBanner';
+import { SuggestionInboxModal } from './components/SuggestionInboxModal';
+import { SuggestionModal } from './components/SuggestionModal';
 import { FiltersProvider, clearStoredFilters, useRideFilters } from './context/FiltersContext';
 import { NotificationsProvider } from './context/NotificationsContext';
 import { PushAlertsProvider, usePushAlerts } from './context/PushAlertsContext';
@@ -107,8 +109,11 @@ function AppShell() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bugReportOpen, setBugReportOpen] = useState(false);
   const [bugInboxOpen, setBugInboxOpen] = useState(false);
+  const [suggestionOpen, setSuggestionOpen] = useState(false);
+  const [suggestionInboxOpen, setSuggestionInboxOpen] = useState(false);
   const [isBugAdmin, setIsBugAdmin] = useState(false);
   const [openBugCount, setOpenBugCount] = useState(0);
+  const [openSuggestionCount, setOpenSuggestionCount] = useState(0);
   const pendingBugsParamRef = useRef<boolean>(
     new URLSearchParams(window.location.search).get('bugs') === 'open'
   );
@@ -154,15 +159,23 @@ function AppShell() {
     if (rpcError || !adminFlag) {
       setIsBugAdmin(false);
       setOpenBugCount(0);
+      setOpenSuggestionCount(0);
       return;
     }
 
     setIsBugAdmin(true);
-    const { count } = await supabase
-      .from('bug_reports')
-      .select('id', { count: 'exact', head: true })
-      .eq('status', 'open');
-    setOpenBugCount(count ?? 0);
+    const [bugCountRes, suggestionCountRes] = await Promise.all([
+      supabase
+        .from('bug_reports')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'open'),
+      supabase
+        .from('feature_suggestions')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'open'),
+    ]);
+    setOpenBugCount(bugCountRes.count ?? 0);
+    setOpenSuggestionCount(suggestionCountRes.count ?? 0);
 
     if (pendingBugsParamRef.current) {
       pendingBugsParamRef.current = false;
@@ -303,8 +316,11 @@ function AppShell() {
     setActiveChat(null);
     setBugReportOpen(false);
     setBugInboxOpen(false);
+    setSuggestionOpen(false);
+    setSuggestionInboxOpen(false);
     setIsBugAdmin(false);
     setOpenBugCount(0);
+    setOpenSuggestionCount(0);
     window.google?.accounts?.id?.disableAutoSelect();
     await supabase.auth.signOut();
     setSession(null);
@@ -388,7 +404,14 @@ function AppShell() {
             aria-live="polite"
             className="fixed bottom-20 md:bottom-6 right-4 z-30 max-w-sm"
           >
-            {toastMessage && !activeChat && !privacyOpen && !settingsOpen && !bugReportOpen && !bugInboxOpen && (
+            {toastMessage &&
+              !activeChat &&
+              !privacyOpen &&
+              !settingsOpen &&
+              !bugReportOpen &&
+              !bugInboxOpen &&
+              !suggestionOpen &&
+              !suggestionInboxOpen && (
               <div className="flex items-center gap-2.5 rounded-2xl border border-[#C6DBC9] dark:border-[rgba(169,201,179,0.2)] bg-[#F8F7F4]/95 dark:bg-[#181D20]/96 backdrop-blur-md px-4 py-3 text-xs font-semibold text-[#2D3430] dark:text-[#EEF3EF] shadow-[0_10px_28px_-8px_rgba(45,52,48,0.16)]">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
                 <span>{toastMessage}</span>
@@ -445,9 +468,12 @@ function AppShell() {
           <Footer
             onOpenPrivacy={() => setPrivacyOpen(true)}
             onOpenBugReport={() => setBugReportOpen(true)}
+            onOpenSuggestion={() => setSuggestionOpen(true)}
             isBugAdmin={isBugAdmin}
             openBugCount={openBugCount}
+            openSuggestionCount={openSuggestionCount}
             onOpenBugInbox={() => setBugInboxOpen(true)}
+            onOpenSuggestionInbox={() => setSuggestionInboxOpen(true)}
           />
 
           <ChatModal
@@ -479,13 +505,40 @@ function AppShell() {
             onClose={() => setBugReportOpen(false)}
           />
 
+          <SuggestionModal
+            isOpen={suggestionOpen}
+            userId={profile.user_id}
+            currentScreen={
+              activeTab === 'find'
+                ? 'Find a Ride'
+                : activeTab === 'post'
+                  ? 'Post a Ride'
+                  : 'My Rides & Inbox'
+            }
+            onSubmitted={(msg) => {
+              showToast(msg);
+              if (isBugAdmin) {
+                void refreshAdminBugState();
+              }
+            }}
+            onClose={() => setSuggestionOpen(false)}
+          />
+
           {isBugAdmin && (
-            <BugInboxModal
-              isOpen={bugInboxOpen}
-              onClose={() => setBugInboxOpen(false)}
-              onCountChange={setOpenBugCount}
-              onStatusToast={showToast}
-            />
+            <>
+              <BugInboxModal
+                isOpen={bugInboxOpen}
+                onClose={() => setBugInboxOpen(false)}
+                onCountChange={setOpenBugCount}
+                onStatusToast={showToast}
+              />
+              <SuggestionInboxModal
+                isOpen={suggestionInboxOpen}
+                onClose={() => setSuggestionInboxOpen(false)}
+                onCountChange={setOpenSuggestionCount}
+                onStatusToast={showToast}
+              />
+            </>
           )}
         </div>
       </NotificationsProvider>

@@ -72,6 +72,34 @@ export type Database = {
           },
         ]
       }
+      feature_suggestions: {
+        Row: {
+          created_at: string
+          current_screen: string | null
+          id: string
+          message: string
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_screen?: string | null
+          id?: string
+          message: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          current_screen?: string | null
+          id?: string
+          message?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       notifications: {
         Row: {
           body: string

@@ -52,6 +52,20 @@ export function getTodayIstDateString(): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Returns YYYY-MM-DD strictly N calendar months ahead of today in IST (default 3 months). */
+export function getMaxIstDateString(monthsAhead = 3): string {
+  const { year, month, day } = getIstParts(new Date());
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  const targetMonthIdx = m - 1 + monthsAhead;
+  const targetYear = y + Math.floor(targetMonthIdx / 12);
+  const targetMonth = (targetMonthIdx % 12) + 1;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  const clampedDay = Math.min(d, lastDay);
+  return `${String(targetYear).padStart(4, '0')}-${String(targetMonth).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
 /** Returns a sensible default HH:mm (next rounded 30-min slot, 1 hour ahead) in IST. */
 export function getDefaultIstTimeString(): string {
   const future = new Date(Date.now() + 60 * 60 * 1000);

@@ -35,7 +35,12 @@ import {
   type TimeWindowOption,
 } from '../lib/constants';
 import { supabase } from '../lib/supabase';
-import { formatIstDateTime, getTodayIstDateString, istDateTimeToIso } from '../lib/time';
+import {
+  formatIstDateTime,
+  getMaxIstDateString,
+  getTodayIstDateString,
+  istDateTimeToIso,
+} from '../lib/time';
 import type { Database } from '../types/database';
 import type { ActiveChatTarget } from './ChatModal';
 import { LocationSelect, resolveLocationValue } from './LocationSelect';
@@ -78,6 +83,7 @@ export function PostRideView({
   const { emptySearchDraft, clearEmptySearchDraft } = useRideFilters();
   const { triggerContextualAlertPrompt } = usePushAlerts();
   const todayIst = getTodayIstDateString();
+  const maxIstDate = getMaxIstDateString(3);
   const myYearInfo = computeAcademicYearInfo(profile.program_code, profile.admission_year);
   const allowedGenderPrefs = getAllowedGenderPrefs(
     profile.gender === 'female' ? 'female' : 'male'
@@ -250,6 +256,13 @@ export function PostRideView({
 
     if (!date) {
       setFormError('Please select a departure date (IST).');
+      document.getElementById('post-date')?.focus();
+      return;
+    }
+
+    if (date > maxIstDate) {
+      setFormError('Departure date can be at most 3 months from today.');
+      setEditingTripDetails(true);
       document.getElementById('post-date')?.focus();
       return;
     }
@@ -738,8 +751,12 @@ export function PostRideView({
                     type="date"
                     required
                     min={todayIst}
+                    max={maxIstDate}
                     value={date}
-                    onChange={(e) => setDate(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDate(val && val > maxIstDate ? maxIstDate : val);
+                    }}
                     className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
                   />
                   {submitAttempted && !date && (

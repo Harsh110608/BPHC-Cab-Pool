@@ -81,9 +81,8 @@ export function LocationSelect({
   onCustomChange,
 }: LocationSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [subView, setSubView] = useState<'main' | 'railway'>('main');
+  const [activeCategoryId, setActiveCategoryId] = useState<LocationCategory['id'] | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [openInlineCatId, setOpenInlineCatId] = useState<Exclude<LocationCategory['id'], 'railway'> | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
@@ -94,11 +93,9 @@ export function LocationSelect({
   const defaultPlaceholder = `Select ${label.toLowerCase()}`;
 
   const LeadingIcon = getLocationLeadingIcon(value);
-  const railwayCategory = LOCATION_CATEGORIES.find((c) => c.id === 'railway')!;
-  const otherCategories = LOCATION_CATEGORIES.filter(
-    (c): c is LocationCategory & { id: Exclude<LocationCategory['id'], 'railway'> } =>
-      c.id !== 'railway'
-  );
+  const activeCategory = activeCategoryId
+    ? LOCATION_CATEGORIES.find((c) => c.id === activeCategoryId) ?? null
+    : null;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -111,8 +108,8 @@ export function LocationSelect({
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        if (subView === 'railway') {
-          setSubView('main');
+        if (activeCategoryId !== null) {
+          setActiveCategoryId(null);
         } else {
           setIsOpen(false);
         }
@@ -125,16 +122,13 @@ export function LocationSelect({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, subView]);
+  }, [isOpen, activeCategoryId]);
 
   useEffect(() => {
-    if (isOpen) {
-      // Always start reopening on the clean Main Menu View
-      setSubView('main');
-      setOpenInlineCatId(null);
-    } else {
+    // Always open/close back onto the clean Main Menu View
+    setActiveCategoryId(null);
+    if (!isOpen) {
       setSearchQuery('');
-      setSubView('main');
     }
   }, [isOpen]);
 
@@ -185,6 +179,7 @@ export function LocationSelect({
     : value || (placeholder ?? defaultPlaceholder);
 
   const hasSelection = value !== '';
+  const ActiveCatIcon = activeCategory ? getCategoryIcon(activeCategory.id) : MapPin;
 
   return (
     <div
@@ -257,7 +252,7 @@ export function LocationSelect({
         )}
       </div>
 
-      {/* Hierarchical Location Picker Panel */}
+      {/* Uniform Hierarchical Location Picker Panel */}
       {isOpen && (
         <div
           id={panelId}
@@ -265,47 +260,47 @@ export function LocationSelect({
           aria-label={`Choose ${label.toLowerCase()}`}
           className="absolute left-0 right-0 top-full mt-1.5 w-full max-w-full rounded-2xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#181D20] shadow-[0_18px_40px_-10px_rgba(45,52,48,0.24)] dark:shadow-black/75 overflow-hidden transition-all duration-200 ease-out"
         >
-          {subView === 'railway' ? (
-            /* Dedicated Railway Stations Sub-View */
+          {activeCategory ? (
+            /* Uniform Drill-Down Sub-View for Any Selected Category */
             <div className="transition-all duration-200 ease-out">
               <div className="flex items-center gap-2 border-b border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.14)] bg-[#F1F5F2]/90 dark:bg-[#13171A]/90 px-2.5 py-2">
                 <button
                   type="button"
-                  onClick={() => setSubView('main')}
+                  onClick={() => setActiveCategoryId(null)}
                   aria-label="Back to main locations"
                   className="min-h-8 min-w-8 shrink-0 inline-flex items-center justify-center rounded-lg border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] text-[#2D3430] hover:bg-[#E1ECE4] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] transition cursor-pointer"
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 </button>
                 <div className="min-w-0 flex-1 flex items-center gap-2">
-                  <TrainFront
+                  <ActiveCatIcon
                     className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]"
                     aria-hidden="true"
                   />
                   <span className="truncate text-xs font-bold text-[#2D3430] dark:text-[#EEF3EF]">
-                    {railwayCategory.title}
+                    {activeCategory.title}
                   </span>
                 </div>
                 <span className="shrink-0 rounded-full bg-[#E1ECE4] dark:bg-[#232D29] px-2 py-0.5 text-[10px] font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
-                  {railwayCategory.items.length}
+                  {activeCategory.items.length}
                 </span>
               </div>
 
               <ul className="max-h-72 overflow-y-auto p-2 space-y-0.5">
-                {railwayCategory.items.map((station) => {
-                  const active = value === station;
+                {activeCategory.items.map((item) => {
+                  const active = value === item;
                   return (
-                    <li key={station}>
+                    <li key={item}>
                       <button
                         type="button"
-                        onClick={() => selectOption(station)}
+                        onClick={() => selectOption(item)}
                         className={`w-full min-w-0 flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition duration-150 cursor-pointer ${
                           active
                             ? 'bg-[#46604E] font-semibold text-white dark:bg-[#4C8261]'
                             : 'text-[#2D3430] hover:bg-[#E1ECE4]/70 dark:text-[#D5DFD8] dark:hover:bg-[#222926]'
                         }`}
                       >
-                        <span className="min-w-0 flex-1 truncate">{station}</span>
+                        <span className="min-w-0 flex-1 truncate">{item}</span>
                         {active && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                       </button>
                     </li>
@@ -391,7 +386,7 @@ export function LocationSelect({
                   </>
                 ) : (
                   <>
-                    {/* Direct Top-Level Options: BPHC Main Gate & RGIA Airport */}
+                    {/* Direct Top-Level Picks: BPHC Main Gate & RGIA Airport */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                       {QUICK_LOCATIONS.map((quick, idx) => {
                         const active = value === quick.value;
@@ -422,118 +417,46 @@ export function LocationSelect({
                       })}
                     </div>
 
-                    {/* Railway Stations Drill-Down Row */}
-                    <button
-                      type="button"
-                      onClick={() => setSubView('railway')}
-                      className={`w-full min-w-0 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition duration-200 ease-out cursor-pointer ${
-                        railwayCategory.items.includes(value)
-                          ? 'border-[#46604E]/40 bg-[#E1ECE4]/75 text-[#2D3430] dark:border-[#7EA88B]/40 dark:bg-[#222C27] dark:text-[#EEF3EF]'
-                          : 'border-[rgba(71,95,78,0.12)] bg-[#F8F7F4] text-[#2D3430] hover:bg-[#F1F5F2] dark:border-[rgba(169,201,179,0.14)] dark:bg-[#181D20] dark:text-[#EEF3EF] dark:hover:bg-[#1F2629]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        <TrainFront
-                          className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]"
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold truncate">{railwayCategory.title}</p>
-                          <p className="text-[10px] text-[#5E6B63] dark:text-[#A5B3AA] truncate">
-                            {railwayCategory.subtitle}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="rounded-full bg-[#E1ECE4] dark:bg-[#232D29] px-1.5 py-0.5 text-[10px] font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
-                          {railwayCategory.items.length}
-                        </span>
-                        <ChevronRight
-                          className="h-3.5 w-3.5 text-[#5E6B63] dark:text-[#A5B3AA]"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </button>
-
-                    {/* Other Location Categories (Malls, Transit Hubs, Famous Places) */}
+                    {/* Uniform Category Drill-Down Rows */}
                     <div className="space-y-1">
-                      {otherCategories.map((category) => {
+                      {LOCATION_CATEGORIES.map((category) => {
                         const CatIcon = getCategoryIcon(category.id);
-                        const expanded = openInlineCatId === category.id;
                         const containsSelected = category.items.includes(value);
 
                         return (
-                          <div
+                          <button
                             key={category.id}
-                            className="rounded-xl border border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.14)] overflow-hidden"
+                            type="button"
+                            onClick={() => setActiveCategoryId(category.id)}
+                            className={`w-full min-w-0 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition duration-200 ease-out cursor-pointer ${
+                              containsSelected
+                                ? 'border-[#46604E]/40 bg-[#E1ECE4]/75 text-[#2D3430] dark:border-[#7EA88B]/40 dark:bg-[#222C27] dark:text-[#EEF3EF]'
+                                : 'border-[rgba(71,95,78,0.12)] bg-[#F8F7F4] text-[#2D3430] hover:bg-[#F1F5F2] dark:border-[rgba(169,201,179,0.14)] dark:bg-[#181D20] dark:text-[#EEF3EF] dark:hover:bg-[#1F2629]'
+                            }`}
                           >
-                            <button
-                              type="button"
-                              aria-expanded={expanded}
-                              onClick={() =>
-                                setOpenInlineCatId((prev) =>
-                                  prev === category.id ? null : category.id
-                                )
-                              }
-                              className={`w-full min-w-0 flex items-center justify-between gap-2 px-3 py-2 text-left transition cursor-pointer ${
-                                expanded || containsSelected
-                                  ? 'bg-[#E1ECE4]/75 text-[#2D3430] dark:bg-[#222C27] dark:text-[#EEF3EF]'
-                                  : 'bg-[#F8F7F4] text-[#2D3430] hover:bg-[#F1F5F2] dark:bg-[#181D20] dark:text-[#EEF3EF] dark:hover:bg-[#1F2629]'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                <CatIcon
-                                  className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]"
-                                  aria-hidden="true"
-                                />
-                                <div className="min-w-0 flex-1">
-                                  <p className="text-xs font-semibold truncate">{category.title}</p>
-                                  <p className="text-[10px] text-[#5E6B63] dark:text-[#A5B3AA] truncate">
-                                    {category.subtitle}
-                                  </p>
-                                </div>
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <CatIcon
+                                className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899]"
+                                aria-hidden="true"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold truncate">{category.title}</p>
+                                <p className="text-[10px] text-[#5E6B63] dark:text-[#A5B3AA] truncate">
+                                  {category.subtitle}
+                                </p>
                               </div>
+                            </div>
 
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="rounded-full bg-[#E1ECE4] dark:bg-[#232D29] px-1.5 py-0.5 text-[10px] font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
-                                  {category.items.length}
-                                </span>
-                                <ChevronRight
-                                  className={`h-3.5 w-3.5 text-[#5E6B63] dark:text-[#A5B3AA] transition-transform duration-200 ${
-                                    expanded ? 'rotate-90' : ''
-                                  }`}
-                                  aria-hidden="true"
-                                />
-                              </div>
-                            </button>
-
-                            {expanded && (
-                              <ul className="max-h-44 overflow-y-auto border-t border-[rgba(71,95,78,0.1)] dark:border-[rgba(169,201,179,0.12)] bg-[#F1F5F2]/60 dark:bg-[#13171A]/75 p-1.5 space-y-0.5">
-                                {category.items.map((item) => {
-                                  const active = value === item;
-                                  return (
-                                    <li key={item}>
-                                      <button
-                                        type="button"
-                                        onClick={() => selectOption(item)}
-                                        className={`w-full min-w-0 flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition cursor-pointer ${
-                                          active
-                                            ? 'bg-[#46604E] font-semibold text-white dark:bg-[#4C8261]'
-                                            : 'text-[#2D3430] hover:bg-[#E1ECE4]/70 dark:text-[#D5DFD8] dark:hover:bg-[#222926]'
-                                        }`}
-                                      >
-                                        <span className="min-w-0 flex-1 truncate">{item}</span>
-                                        {active && (
-                                          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                        )}
-                                      </button>
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            )}
-                          </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="rounded-full bg-[#E1ECE4] dark:bg-[#232D29] px-1.5 py-0.5 text-[10px] font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
+                                {category.items.length}
+                              </span>
+                              <ChevronRight
+                                className="h-3.5 w-3.5 text-[#5E6B63] dark:text-[#A5B3AA]"
+                                aria-hidden="true"
+                              />
+                            </div>
+                          </button>
                         );
                       })}
                     </div>
