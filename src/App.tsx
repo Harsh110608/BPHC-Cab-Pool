@@ -360,7 +360,7 @@ function AppShell() {
   return (
     <PushAlertsProvider userId={profile.user_id} onStatusToast={showToast}>
       <NotificationsProvider userId={profile.user_id}>
-        <div className="relative min-h-dvh flex flex-col pb-24 md:pb-8">
+        <div className="relative min-h-dvh flex flex-col pb-24 md:pb-8 overflow-x-hidden">
           <BotanicalMarginSprigs />
 
           <a
@@ -404,7 +404,7 @@ function AppShell() {
             )}
           </div>
 
-          <main id="main-content" tabIndex={-1} className="relative z-10 mx-auto w-full max-w-4xl flex-1 px-4 py-6">
+          <main id="main-content" tabIndex={-1} className="relative z-10 mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 py-6">
             <SmartAlertsTipBanner />
 
             {activeTab === 'find' && (

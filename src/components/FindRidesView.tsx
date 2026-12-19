@@ -59,7 +59,14 @@ export function FindRidesView({
   onOpenChat,
   onStatusToast,
 }: FindRidesViewProps) {
-  const { filters, setFilters, clearFilters, hasAnyActiveFilter } = useRideFilters();
+  const {
+    filters,
+    setFilters,
+    clearFilters,
+    hasAnyActiveFilter,
+    setEmptySearchDraft,
+    clearEmptySearchDraft,
+  } = useRideFilters();
   const { triggerContextualAlertPrompt } = usePushAlerts();
   const [appliedFilters, setAppliedFilters] = useState<RideFiltersState>(filters);
   const [page, setPage] = useState(0);
@@ -172,13 +179,30 @@ export function FindRidesView({
         setRequestsByRide(reqMap);
         setReportedRideIds(new Set((myReportsRes.data ?? []).map((r) => r.ride_id)));
         setTotalCount(rows.length > 0 ? Number(rows[0].total_count) : 0);
+
+        const hasSearchCriteria = Boolean(
+          active.originSelect || active.destinationSelect || active.date || active.targetTime
+        );
+        if (rows.length === 0 && hasSearchCriteria) {
+          setEmptySearchDraft({
+            originSelect: active.originSelect,
+            originCustom: active.originCustom,
+            destinationSelect: active.destinationSelect,
+            destinationCustom: active.destinationCustom,
+            date: active.date,
+            targetTime: active.targetTime,
+            timeWindow: active.timeWindow,
+          });
+        } else if (rows.length > 0) {
+          clearEmptySearchDraft();
+        }
       } catch (err) {
         setFetchError(err instanceof Error ? err.message : 'Unable to load rides right now.');
       } finally {
         setLoading(false);
       }
     },
-    [profile.user_id]
+    [profile.user_id, setEmptySearchDraft, clearEmptySearchDraft]
   );
 
   useEffect(() => {
@@ -276,6 +300,36 @@ export function FindRidesView({
     setFilters(updated);
     setPage(0);
     setAppliedFilters({ ...appliedFilters, sortMode: nextSort });
+  }
+
+  function handlePostThisRide() {
+    const source =
+      appliedFilters.originSelect ||
+      appliedFilters.destinationSelect ||
+      appliedFilters.date ||
+      appliedFilters.targetTime
+        ? appliedFilters
+        : filters;
+
+    if (
+      source.originSelect ||
+      source.destinationSelect ||
+      source.date ||
+      source.targetTime
+    ) {
+      setEmptySearchDraft({
+        originSelect: source.originSelect,
+        originCustom: source.originCustom,
+        destinationSelect: source.destinationSelect,
+        destinationCustom: source.destinationCustom,
+        date: source.date,
+        targetTime: source.targetTime,
+        timeWindow: source.timeWindow,
+      });
+    } else {
+      clearEmptySearchDraft();
+    }
+    onPostRideClick();
   }
 
   // Request-to-Join handlers
@@ -480,8 +534,8 @@ export function FindRidesView({
               <label htmlFor="filter-origin" className="block pl-8 text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD]">
                 Origin
               </label>
-              <div className="grid grid-cols-[20px_1fr] gap-3 items-stretch">
-                <div className="relative flex flex-col items-center" aria-hidden="true">
+              <div className="flex items-stretch gap-3 min-w-0">
+                <div className="relative w-5 shrink-0 flex flex-col items-center" aria-hidden="true">
                   <div className="h-12 flex items-center justify-center relative z-10">
                     <span
                       className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
@@ -508,23 +562,25 @@ export function FindRidesView({
                   />
                 </div>
 
-                <LocationSelect
-                  id="filter-origin"
-                  label="Origin"
-                  hideLabel
-                  value={filters.originSelect}
-                  customValue={filters.originCustom}
-                  allowAny
-                  placeholder="Select pickup point"
-                  onSelectChange={(val) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      originSelect: val,
-                      originCustom: val === CUSTOM_LOCATION_OPTION ? prev.originCustom : '',
-                    }))
-                  }
-                  onCustomChange={(val) => setFilters((prev) => ({ ...prev, originCustom: val }))}
-                />
+                <div className="min-w-0 flex-1">
+                  <LocationSelect
+                    id="filter-origin"
+                    label="Origin"
+                    hideLabel
+                    value={filters.originSelect}
+                    customValue={filters.originCustom}
+                    allowAny
+                    placeholder="Select pickup point"
+                    onSelectChange={(val) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        originSelect: val,
+                        originCustom: val === CUSTOM_LOCATION_OPTION ? prev.originCustom : '',
+                      }))
+                    }
+                    onCustomChange={(val) => setFilters((prev) => ({ ...prev, originCustom: val }))}
+                  />
+                </div>
               </div>
             </div>
 
@@ -560,8 +616,8 @@ export function FindRidesView({
               <label htmlFor="filter-destination" className="block pl-8 text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD]">
                 Destination
               </label>
-              <div className="grid grid-cols-[20px_1fr] gap-3 items-stretch">
-                <div className="relative flex flex-col items-center" aria-hidden="true">
+              <div className="flex items-stretch gap-3 min-w-0">
+                <div className="relative w-5 shrink-0 flex flex-col items-center" aria-hidden="true">
                   <div
                     className={`w-0.5 h-6 -mt-2 -mb-4 border-l-2 border-dotted transition-colors duration-500 ${
                       bothLocationsFilled
@@ -588,25 +644,27 @@ export function FindRidesView({
                   </div>
                 </div>
 
-                <LocationSelect
-                  id="filter-destination"
-                  label="Destination"
-                  hideLabel
-                  value={filters.destinationSelect}
-                  customValue={filters.destinationCustom}
-                  allowAny
-                  placeholder="Select drop point"
-                  onSelectChange={(val) =>
-                    setFilters((prev) => ({
-                      ...prev,
-                      destinationSelect: val,
-                      destinationCustom: val === CUSTOM_LOCATION_OPTION ? prev.destinationCustom : '',
-                    }))
-                  }
-                  onCustomChange={(val) =>
-                    setFilters((prev) => ({ ...prev, destinationCustom: val }))
-                  }
-                />
+                <div className="min-w-0 flex-1">
+                  <LocationSelect
+                    id="filter-destination"
+                    label="Destination"
+                    hideLabel
+                    value={filters.destinationSelect}
+                    customValue={filters.destinationCustom}
+                    allowAny
+                    placeholder="Select drop point"
+                    onSelectChange={(val) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        destinationSelect: val,
+                        destinationCustom: val === CUSTOM_LOCATION_OPTION ? prev.destinationCustom : '',
+                      }))
+                    }
+                    onCustomChange={(val) =>
+                      setFilters((prev) => ({ ...prev, destinationCustom: val }))
+                    }
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -678,8 +736,8 @@ export function FindRidesView({
       </search>
 
       {/* Compact Preference + Sort Controls Outside Card (Keeps Search Card Clean & Airy) */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 px-1">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0 max-w-full">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           <span className="text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
             {loading
               ? 'Searching rides...'
@@ -689,7 +747,7 @@ export function FindRidesView({
           <div
             role="group"
             aria-label="Gender preference filter"
-            className="inline-flex items-center rounded-xl bg-[#F8F7F4] p-0.5 border border-[rgba(71,95,78,0.14)] shadow-2xs dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)]"
+            className="inline-flex flex-wrap max-w-full items-center rounded-xl bg-[#F8F7F4] p-0.5 border border-[rgba(71,95,78,0.14)] shadow-2xs dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)]"
           >
             {(
               [
@@ -725,7 +783,7 @@ export function FindRidesView({
         <div
           role="group"
           aria-label="Sort rides"
-          className="inline-flex items-center rounded-xl bg-[#F8F7F4] p-0.5 border border-[rgba(71,95,78,0.14)] shadow-2xs dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)]"
+          className="inline-flex flex-wrap max-w-full items-center rounded-xl bg-[#F8F7F4] p-0.5 border border-[rgba(71,95,78,0.14)] shadow-2xs dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)]"
         >
           {(
             [
@@ -792,10 +850,10 @@ export function FindRidesView({
           </p>
           <button
             type="button"
-            onClick={onPostRideClick}
+            onClick={handlePostThisRide}
             className="mt-4 min-h-11 inline-flex items-center justify-center rounded-xl bg-[#46604E] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
           >
-            Post a Ride
+            Post This Ride
           </button>
         </div>
       ) : (

@@ -199,10 +199,24 @@ Deno.serve(async (req: Request) => {
     if (request_id) {
       const { data: reqRow } = await admin
         .from('ride_requests')
-        .select('requester_name')
+        .select('requester_name, status')
         .eq('id', request_id)
+        .eq('ride_id', ride_id)
+        .eq('requester_id', requester_id)
         .maybeSingle();
-      if (reqRow?.requester_name) {
+      if (!reqRow) {
+        return new Response(JSON.stringify({ error: 'Ride request mismatch' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (event === 'chat_message' && reqRow.status !== 'accepted') {
+        return new Response(JSON.stringify({ error: 'Chat not accepted' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (reqRow.requester_name) {
         requesterName = reqRow.requester_name;
       }
     }

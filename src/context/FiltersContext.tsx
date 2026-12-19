@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import {
   FILTERS_STORAGE_KEY,
   type SortModeOption,
@@ -17,6 +17,16 @@ export interface RideFiltersState {
   sortMode: SortModeOption;
 }
 
+export interface PostRideSearchDraft {
+  originSelect: string;
+  originCustom: string;
+  destinationSelect: string;
+  destinationCustom: string;
+  date: string;
+  targetTime: string;
+  timeWindow: TimeWindowOption;
+}
+
 export const EMPTY_RIDE_FILTERS: RideFiltersState = {
   originSelect: '',
   originCustom: '',
@@ -28,33 +38,6 @@ export const EMPTY_RIDE_FILTERS: RideFiltersState = {
   genderPref: 'All',
   sortMode: 'same_year',
 };
-
-function loadStoredFilters(): RideFiltersState {
-  try {
-    const raw = localStorage.getItem(FILTERS_STORAGE_KEY);
-    if (!raw) return EMPTY_RIDE_FILTERS;
-    const parsed = JSON.parse(raw) as Partial<RideFiltersState>;
-    return {
-      originSelect: typeof parsed.originSelect === 'string' ? parsed.originSelect : '',
-      originCustom: typeof parsed.originCustom === 'string' ? parsed.originCustom : '',
-      destinationSelect: typeof parsed.destinationSelect === 'string' ? parsed.destinationSelect : '',
-      destinationCustom: typeof parsed.destinationCustom === 'string' ? parsed.destinationCustom : '',
-      date: typeof parsed.date === 'string' ? parsed.date : '',
-      targetTime: typeof parsed.targetTime === 'string' ? parsed.targetTime : '',
-      timeWindow:
-        parsed.timeWindow === '1' || parsed.timeWindow === '2' || parsed.timeWindow === 'day'
-          ? parsed.timeWindow
-          : '1',
-      genderPref:
-        parsed.genderPref === 'Female Only' || parsed.genderPref === 'Male Only'
-          ? parsed.genderPref
-          : 'All',
-      sortMode: parsed.sortMode === 'soonest' ? 'soonest' : 'same_year',
-    };
-  } catch {
-    return EMPTY_RIDE_FILTERS;
-  }
-}
 
 export function clearStoredFilters(): void {
   try {
@@ -69,24 +52,29 @@ interface FiltersContextValue {
   setFilters: React.Dispatch<React.SetStateAction<RideFiltersState>>;
   clearFilters: () => void;
   hasAnyActiveFilter: boolean;
+  emptySearchDraft: PostRideSearchDraft | null;
+  setEmptySearchDraft: React.Dispatch<React.SetStateAction<PostRideSearchDraft | null>>;
+  clearEmptySearchDraft: () => void;
 }
 
 const FiltersContext = createContext<FiltersContextValue | null>(null);
 
 export function FiltersProvider({ children }: { children: ReactNode }) {
-  const [filters, setFilters] = useState<RideFiltersState>(() => loadStoredFilters());
+  // Always start fresh on every app load/reopen; keep only in-memory across tab switches
+  const [filters, setFilters] = useState<RideFiltersState>(() => {
+    clearStoredFilters();
+    return EMPTY_RIDE_FILTERS;
+  });
+  const [emptySearchDraft, setEmptySearchDraft] = useState<PostRideSearchDraft | null>(null);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [filters]);
+  const clearEmptySearchDraft = useCallback(() => {
+    setEmptySearchDraft(null);
+  }, []);
 
   const clearFilters = useCallback(() => {
     clearStoredFilters();
     setFilters(EMPTY_RIDE_FILTERS);
+    setEmptySearchDraft(null);
   }, []);
 
   const hasAnyActiveFilter =
@@ -103,6 +91,9 @@ export function FiltersProvider({ children }: { children: ReactNode }) {
         setFilters,
         clearFilters,
         hasAnyActiveFilter,
+        emptySearchDraft,
+        setEmptySearchDraft,
+        clearEmptySearchDraft,
       }}
     >
       {children}

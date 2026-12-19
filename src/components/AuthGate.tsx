@@ -208,7 +208,7 @@ export function AuthGate({
   const displayError = accessDeniedMessage || authError;
 
   return (
-    <div className="relative min-h-dvh flex flex-col justify-between px-4 py-8 sm:py-12">
+    <div className="relative min-h-dvh flex flex-col justify-between px-4 py-8 sm:py-12 overflow-x-hidden">
       <BotanicalMarginSprigs />
       <main className="relative z-10 mx-auto w-full max-w-md my-auto">
         <div className="rounded-3xl bg-[#F8F7F4]/95 backdrop-blur-sm border border-[rgba(71,95,78,0.14)] shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] dark:bg-[#181D20] dark:border-[rgba(169,201,179,0.16)] dark:shadow-[0_18px_46px_-12px_rgba(0,0,0,0.65)] p-6 sm:p-8">

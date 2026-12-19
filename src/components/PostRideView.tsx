@@ -32,6 +32,7 @@ import {
   type CoTravelerCount,
   type FlexibilityMins,
   type GenderPref,
+  type TimeWindowOption,
 } from '../lib/constants';
 import { supabase } from '../lib/supabase';
 import { formatIstDateTime, getTodayIstDateString, istDateTimeToIso } from '../lib/time';
@@ -62,6 +63,11 @@ function getIstDateKey(iso: string): string {
   return `${map.year}-${map.month}-${map.day}`;
 }
 
+function mapWindowToFlexibility(windowOpt?: TimeWindowOption): FlexibilityMins {
+  if (windowOpt === '2' || windowOpt === 'day') return 120;
+  return 60;
+}
+
 export function PostRideView({
   profile,
   onRideCreated,
@@ -69,7 +75,7 @@ export function PostRideView({
   onOpenChat,
   onStatusToast,
 }: PostRideViewProps) {
-  const { filters } = useRideFilters();
+  const { emptySearchDraft, clearEmptySearchDraft } = useRideFilters();
   const { triggerContextualAlertPrompt } = usePushAlerts();
   const todayIst = getTodayIstDateString();
   const myYearInfo = computeAcademicYearInfo(profile.program_code, profile.admission_year);
@@ -77,21 +83,31 @@ export function PostRideView({
     profile.gender === 'female' ? 'female' : 'male'
   );
 
-  // Smart copy from Find a Ride ONLY if user actively selected them; otherwise completely empty
-  const [originSelect, setOriginSelect] = useState<string>(() => filters.originSelect || '');
+  // Copy ONLY from an empty Find-a-Ride search draft; otherwise start completely clean
+  const [originSelect, setOriginSelect] = useState<string>(
+    () => emptySearchDraft?.originSelect || ''
+  );
   const [originCustom, setOriginCustom] = useState<string>(() =>
-    filters.originSelect === CUSTOM_LOCATION_OPTION ? filters.originCustom : ''
+    emptySearchDraft?.originSelect === CUSTOM_LOCATION_OPTION
+      ? emptySearchDraft.originCustom
+      : ''
   );
   const [destinationSelect, setDestinationSelect] = useState<string>(
-    () => filters.destinationSelect || ''
+    () => emptySearchDraft?.destinationSelect || ''
   );
   const [destinationCustom, setDestinationCustom] = useState<string>(() =>
-    filters.destinationSelect === CUSTOM_LOCATION_OPTION ? filters.destinationCustom : ''
+    emptySearchDraft?.destinationSelect === CUSTOM_LOCATION_OPTION
+      ? emptySearchDraft.destinationCustom
+      : ''
   );
-  const [date, setDate] = useState<string>(() => filters.date || '');
-  const [time, setTime] = useState<string>('');
+  const [date, setDate] = useState<string>(() => emptySearchDraft?.date || '');
+  const [time, setTime] = useState<string>(() => emptySearchDraft?.targetTime || '');
 
-  const [flexibilityMins, setFlexibilityMins] = useState<FlexibilityMins>(60);
+  const [flexibilityMins, setFlexibilityMins] = useState<FlexibilityMins>(() =>
+    mapWindowToFlexibility(emptySearchDraft?.timeWindow)
+  );
+  const [hasSearchDraft, setHasSearchDraft] = useState<boolean>(() => Boolean(emptySearchDraft));
+  const [editingTripDetails, setEditingTripDetails] = useState(false);
   const [coTravelers, setCoTravelers] = useState<CoTravelerCount>(2);
   const [genderPref, setGenderPref] = useState<GenderPref>('Any');
 
@@ -190,7 +206,11 @@ export function PostRideView({
       setDate('');
       setTime('');
       setNotes('');
+      setFlexibilityMins(60);
+      setHasSearchDraft(false);
+      setEditingTripDetails(false);
       setSubmitAttempted(false);
+      clearEmptySearchDraft();
 
       const okMsg = 'Ride posted! Students can now send you a join request.';
       setSuccessMessage(okMsg);
@@ -399,13 +419,57 @@ export function PostRideView({
     await executeCreateRide(payload);
   }
 
+  function handleResetForm() {
+    setOriginSelect('');
+    setOriginCustom('');
+    setDestinationSelect('');
+    setDestinationCustom('');
+    setDate('');
+    setTime('');
+    setFlexibilityMins(60);
+    setCoTravelers(2);
+    setGenderPref('Any');
+    setNotes('');
+    setFormError(null);
+    setSubmitAttempted(false);
+    setHasSearchDraft(false);
+    setEditingTripDetails(false);
+    clearEmptySearchDraft();
+  }
+
+  const showTripSummary =
+    hasSearchDraft &&
+    !editingTripDetails &&
+    Boolean(resolvedOrigin && resolvedDestination && date && time && !isSameRoute);
+
+  let prefilledSummaryDateTime = '';
+  if (showTripSummary) {
+    try {
+      prefilledSummaryDateTime = formatIstDateTime(istDateTimeToIso(date, time));
+    } catch {
+      prefilledSummaryDateTime = `${date} • ${time} IST`;
+    }
+  }
+
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#2D3430] dark:text-[#EEF3EF]">Post a Ride</h1>
-        <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
-          Share your cab plan with verified BPHC students • Max 3 active upcoming rides
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-[#2D3430] dark:text-[#EEF3EF]">Post a Ride</h1>
+          <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
+            Share your cab plan with verified BPHC students • Max 3 active upcoming rides
+          </p>
+        </div>
+
+        {(hasSearchDraft || resolvedOrigin || resolvedDestination || date || time) && (
+          <button
+            type="button"
+            onClick={handleResetForm}
+            className="min-h-9 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-3 py-1.5 text-xs font-medium text-[#5E6B63] hover:bg-[#E1ECE4]/70 hover:text-[#2D3430] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#A5B3AA] dark:hover:text-[#EEF3EF] cursor-pointer"
+          >
+            Reset form
+          </button>
+        )}
       </div>
 
       {successMessage && (
@@ -458,213 +522,269 @@ export function PostRideView({
         noValidate
         className="rounded-3xl border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.16)] dark:bg-[#181D20] p-5 sm:p-7 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] space-y-6"
       >
-        {/* Section 1: Route with Growing Vine Path */}
-        <section aria-labelledby="section-route" className="space-y-4">
-          <div className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
-            <h2 id="section-route" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
-              1. Route
-            </h2>
-          </div>
-
-          <div className="space-y-2">
-            <div className="space-y-1.5">
-              <label htmlFor="post-origin" className="block pl-8 text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD]">
-                Origin <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
-              </label>
-              <div className="grid grid-cols-[20px_1fr] gap-3 items-stretch">
-                <div className="relative flex flex-col items-center" aria-hidden="true">
-                  <div className="h-12 flex items-center justify-center relative z-10">
-                    <span
-                      className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
-                        resolvedOrigin
-                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#181D20]'
-                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#181D20]'
-                      }`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
-                          resolvedOrigin ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4C8261]'
-                        }`}
-                      />
-                    </span>
-                  </div>
-                  <div
-                    className={`w-0.5 flex-1 -mt-4 -mb-2 border-l-2 border-dotted transition-colors duration-500 ${
-                      resolvedOrigin && resolvedDestination
-                        ? 'border-[#46604E] dark:border-[#7EA88B]'
-                        : resolvedOrigin || resolvedDestination
-                          ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                          : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
-                    }`}
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <LocationSelect
-                    id="post-origin"
-                    label="Origin"
-                    hideLabel
-                    required
-                    placeholder="Select pickup point"
-                    value={originSelect}
-                    customValue={originCustom}
-                    onSelectChange={(val) => {
-                      setOriginSelect(val);
-                      if (val !== CUSTOM_LOCATION_OPTION) setOriginCustom('');
-                    }}
-                    onCustomChange={setOriginCustom}
-                  />
-                  {submitAttempted && !resolvedOrigin && (
-                    <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Select a pickup point.</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="relative flex items-center justify-center min-h-9">
-              <div className="absolute left-0 inset-y-0 w-5 flex justify-center pointer-events-none" aria-hidden="true">
-                <div
-                  className={`w-0.5 h-full border-l-2 border-dotted transition-colors duration-500 ${
-                    resolvedOrigin && resolvedDestination
-                      ? 'border-[#46604E] dark:border-[#7EA88B]'
-                      : resolvedOrigin || resolvedDestination
-                        ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                        : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
-                  }`}
-                />
-              </div>
+        {showTripSummary ? (
+          <section
+            aria-label="Pre-filled trip summary"
+            className="rounded-2xl border border-[#C6DBC9] bg-[#F1F5F2] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#1F2629] p-4 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E1ECE4] dark:bg-[#232D29] px-2.5 py-0.5 text-[11px] font-semibold text-[#3A5442] dark:text-[#A8CEB4]">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Pre-filled Trip Summary
+              </span>
               <button
                 type="button"
-                onClick={handleSwapLocations}
-                aria-label="Swap origin and destination"
-                className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
+                onClick={() => setEditingTripDetails(true)}
+                className="text-xs font-semibold text-[#46604E] underline decoration-[#46604E]/40 underline-offset-2 hover:text-[#3A5141] dark:text-[#88B899] dark:hover:text-[#A8CEB4] cursor-pointer"
               >
-                <ArrowUpDown
-                  className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899] transition-transform duration-300 ease-out ${
-                    swapRotated ? 'rotate-180' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>Swap</span>
+                Edit trip details
               </button>
             </div>
 
-            <div className="space-y-1.5">
-              <label htmlFor="post-destination" className="block pl-8 text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD]">
-                Destination <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
-              </label>
-              <div className="grid grid-cols-[20px_1fr] gap-3 items-stretch">
-                <div className="relative flex flex-col items-center" aria-hidden="true">
-                  <div
-                    className={`w-0.5 h-6 -mt-2 -mb-4 border-l-2 border-dotted transition-colors duration-500 ${
-                      resolvedOrigin && resolvedDestination
-                        ? 'border-[#46604E] dark:border-[#7EA88B]'
-                        : resolvedOrigin || resolvedDestination
-                          ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
-                          : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
-                    }`}
-                  />
-                  <div className="h-12 flex items-center justify-center relative z-10">
-                    <span
-                      className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
-                        resolvedDestination
-                          ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#181D20]'
-                          : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#181D20]'
-                      }`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
-                          resolvedDestination ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4C8261]'
+            <p className="text-sm sm:text-base font-bold text-[#2D3430] dark:text-[#EEF3EF] leading-snug break-words">
+              {resolvedOrigin}{' '}
+              <span className="text-[#46604E] dark:text-[#88B899]" aria-hidden="true">
+                →
+              </span>{' '}
+              {resolvedDestination}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F8F7F4] dark:bg-[#181D20] px-2.5 py-1 font-semibold text-[#2D3430] dark:text-[#EEF3EF]">
+                <Calendar className="h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+                {prefilledSummaryDateTime}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#F8F7F4] dark:bg-[#181D20] px-2.5 py-1 font-medium">
+                <Clock className="h-3.5 w-3.5 text-[#6D8B74] dark:text-[#88B899]" aria-hidden="true" />
+                {formatFlexibilityBadge(flexibilityMins)}
+              </span>
+            </div>
+          </section>
+        ) : (
+          <>
+            {/* Section 1: Route with Growing Vine Path */}
+            <section aria-labelledby="section-route" className="space-y-4">
+              <div className="flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+                <h2 id="section-route" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
+                  1. Route
+                </h2>
+              </div>
+
+              <div className="space-y-2">
+                <div className="space-y-1.5">
+                  <label htmlFor="post-origin" className="block pl-8 text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD]">
+                    Origin <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
+                  </label>
+                  <div className="flex items-stretch gap-3 min-w-0">
+                    <div className="relative w-5 shrink-0 flex flex-col items-center" aria-hidden="true">
+                      <div className="h-12 flex items-center justify-center relative z-10">
+                        <span
+                          className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
+                            resolvedOrigin
+                              ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#181D20]'
+                              : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#181D20]'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
+                              resolvedOrigin ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4C8261]'
+                            }`}
+                          />
+                        </span>
+                      </div>
+                      <div
+                        className={`w-0.5 flex-1 -mt-4 -mb-2 border-l-2 border-dotted transition-colors duration-500 ${
+                          resolvedOrigin && resolvedDestination
+                            ? 'border-[#46604E] dark:border-[#7EA88B]'
+                            : resolvedOrigin || resolvedDestination
+                              ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
+                              : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
                         }`}
                       />
-                    </span>
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <LocationSelect
+                        id="post-origin"
+                        label="Origin"
+                        hideLabel
+                        required
+                        placeholder="Select pickup point"
+                        value={originSelect}
+                        customValue={originCustom}
+                        onSelectChange={(val) => {
+                          setOriginSelect(val);
+                          if (val !== CUSTOM_LOCATION_OPTION) setOriginCustom('');
+                        }}
+                        onCustomChange={setOriginCustom}
+                      />
+                      {submitAttempted && !resolvedOrigin && (
+                        <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Select a pickup point.</p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <LocationSelect
-                    id="post-destination"
-                    label="Destination"
-                    hideLabel
+                <div className="relative flex items-center justify-center min-h-9">
+                  <div className="absolute left-0 inset-y-0 w-5 flex justify-center pointer-events-none" aria-hidden="true">
+                    <div
+                      className={`w-0.5 h-full border-l-2 border-dotted transition-colors duration-500 ${
+                        resolvedOrigin && resolvedDestination
+                          ? 'border-[#46604E] dark:border-[#7EA88B]'
+                          : resolvedOrigin || resolvedDestination
+                            ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
+                            : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
+                      }`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSwapLocations}
+                    aria-label="Swap origin and destination"
+                    className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-1.5 text-xs font-semibold text-[#333A42] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
+                  >
+                    <ArrowUpDown
+                      className={`h-3.5 w-3.5 text-[#46604E] dark:text-[#88B899] transition-transform duration-300 ease-out ${
+                        swapRotated ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Swap</span>
+                  </button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="post-destination" className="block pl-8 text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD]">
+                    Destination <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
+                  </label>
+                  <div className="flex items-stretch gap-3 min-w-0">
+                    <div className="relative w-5 shrink-0 flex flex-col items-center" aria-hidden="true">
+                      <div
+                        className={`w-0.5 h-6 -mt-2 -mb-4 border-l-2 border-dotted transition-colors duration-500 ${
+                          resolvedOrigin && resolvedDestination
+                            ? 'border-[#46604E] dark:border-[#7EA88B]'
+                            : resolvedOrigin || resolvedDestination
+                              ? 'border-[#6D8B74]/75 dark:border-[#5D886B]'
+                              : 'border-[#6D8B74]/40 dark:border-[rgba(169,201,179,0.18)]'
+                        }`}
+                      />
+                      <div className="h-12 flex items-center justify-center relative z-10">
+                        <span
+                          className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors duration-300 ${
+                            resolvedDestination
+                              ? 'border-[#46604E] bg-[#F8F7F4] dark:border-[#7EA88B] dark:bg-[#181D20]'
+                              : 'border-[#6D8B74]/60 bg-[#F8F7F4] dark:border-[#4E745B] dark:bg-[#181D20]'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full transition-colors duration-300 ${
+                              resolvedDestination ? 'bg-[#46604E] dark:bg-[#7EA88B]' : 'bg-[#6D8B74]/55 dark:bg-[#4C8261]'
+                            }`}
+                          />
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <LocationSelect
+                        id="post-destination"
+                        label="Destination"
+                        hideLabel
+                        required
+                        placeholder="Select drop point"
+                        value={destinationSelect}
+                        customValue={destinationCustom}
+                        onSelectChange={(val) => {
+                          setDestinationSelect(val);
+                          if (val !== CUSTOM_LOCATION_OPTION) setDestinationCustom('');
+                        }}
+                        onCustomChange={setDestinationCustom}
+                      />
+                      {submitAttempted && !resolvedDestination && (
+                        <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Select a drop point.</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {isSameRoute && (
+                <p className="text-xs font-medium text-[#B8544E] dark:text-[#E08983]" role="alert">
+                  Origin and Destination must be different locations.
+                </p>
+              )}
+            </section>
+
+            <hr className="border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.16)]" />
+
+            {/* Section 2: Schedule */}
+            <section aria-labelledby="section-schedule" className="space-y-4">
+              <div className="flex items-center gap-2">
+                <CalendarClock className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+                <h2 id="section-schedule" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
+                  2. Schedule (IST)
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5 min-w-0">
+                  <label htmlFor="post-date" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+                    Departure Date <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="post-date"
+                    name="date"
+                    type="date"
                     required
-                    placeholder="Select drop point"
-                    value={destinationSelect}
-                    customValue={destinationCustom}
-                    onSelectChange={(val) => {
-                      setDestinationSelect(val);
-                      if (val !== CUSTOM_LOCATION_OPTION) setDestinationCustom('');
-                    }}
-                    onCustomChange={setDestinationCustom}
+                    min={todayIst}
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
                   />
-                  {submitAttempted && !resolvedDestination && (
-                    <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Select a drop point.</p>
+                  {submitAttempted && !date && (
+                    <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Departure date is required.</p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 min-w-0">
+                  <label htmlFor="post-time" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+                    Departure Time <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    id="post-time"
+                    name="time"
+                    type="time"
+                    required
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
+                  />
+                  {submitAttempted && !time && (
+                    <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Departure time is required.</p>
                   )}
                 </div>
               </div>
-            </div>
-          </div>
-
-          {isSameRoute && (
-            <p className="text-xs font-medium text-[#B8544E] dark:text-[#E08983]" role="alert">
-              Origin and Destination must be different locations.
-            </p>
-          )}
-        </section>
+            </section>
+          </>
+        )}
 
         <hr className="border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.16)]" />
 
-        {/* Section 2: Schedule */}
-        <section aria-labelledby="section-schedule" className="space-y-4">
+        {/* Flexibility + Preferences (Always shown, focused when pre-filled) */}
+        <section aria-labelledby="section-prefs" className="space-y-4">
           <div className="flex items-center gap-2">
-            <CalendarClock className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
-            <h2 id="section-schedule" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
-              2. Schedule (IST)
+            <Users className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+            <h2 id="section-prefs" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
+              {showTripSummary ? 'Complete Your Ride Preferences' : '3. Ride Preferences'}
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div className="space-y-1.5">
-              <label htmlFor="post-date" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
-                Departure Date <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
-              </label>
-              <input
-                id="post-date"
-                name="date"
-                type="date"
-                required
-                min={todayIst}
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
-              />
-              {submitAttempted && !date && (
-                <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Departure date is required.</p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="post-time" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
-                Departure Time <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
-              </label>
-              <input
-                id="post-time"
-                name="time"
-                type="time"
-                required
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
-              />
-              {submitAttempted && !time && (
-                <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Departure time is required.</p>
-              )}
-            </div>
-          </div>
-
           <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">Time Flexibility</legend>
-            <div className="grid grid-cols-4 gap-2">
+            <legend className="text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+              Time Flexibility
+            </legend>
+            <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-2">
               {FLEXIBILITY_PILLS.map((opt) => {
                 const active = flexibilityMins === opt.value;
                 return (
@@ -685,18 +805,6 @@ export function PostRideView({
               })}
             </div>
           </fieldset>
-        </section>
-
-        <hr className="border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.16)]" />
-
-        {/* Section 3: Ride Preferences */}
-        <section aria-labelledby="section-prefs" className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
-            <h2 id="section-prefs" className="text-xs font-bold uppercase tracking-wider text-[#5E6B63] dark:text-[#A5B3AA]">
-              3. Ride Preferences
-            </h2>
-          </div>
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
