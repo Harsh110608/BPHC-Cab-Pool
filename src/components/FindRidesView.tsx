@@ -23,11 +23,9 @@ import { computeAcademicYearInfo } from '../lib/academicYear';
 import {
   CUSTOM_LOCATION_OPTION,
   PAGE_SIZE,
-  TIME_WINDOW_OPTIONS,
   formatCoTravelersLabel,
   formatFlexibilityBadge,
   type SortModeOption,
-  type TimeWindowOption,
 } from '../lib/constants';
 import { supabase } from '../lib/supabase';
 import {
@@ -38,6 +36,9 @@ import {
   istDateTimeToIso,
 } from '../lib/time';
 import type { Database } from '../types/database';
+import { BotanicalDatePicker } from './BotanicalDatePicker';
+import { BotanicalTimePicker } from './BotanicalTimePicker';
+import { BotanicalWindowPicker } from './BotanicalWindowPicker';
 import type { ActiveChatTarget } from './ChatModal';
 import { LocationSelect, resolveLocationValue } from './LocationSelect';
 import type { ProfileRow } from './ProfileSetupModal';
@@ -121,20 +122,16 @@ export function FindRidesView({
 
         const effectiveDate = active.date || (active.targetTime ? getTodayIstDateString() : '');
 
-        if (active.targetTime && active.timeWindow !== 'day') {
-          const hours = active.timeWindow === '1' ? 1 : 2;
+        if (active.targetTime) {
           const targetIso = istDateTimeToIso(effectiveDate, active.targetTime);
           targetMs = Date.parse(targetIso);
-          const windowMs = hours * 60 * 60 * 1000;
+          const windowMs = Math.min(360, Math.max(15, active.windowMins || 60)) * 60 * 1000;
           minTimeIso = new Date(targetMs - windowMs).toISOString();
           maxTimeIso = new Date(targetMs + windowMs).toISOString();
         } else if (effectiveDate) {
           const { startIso, endIso } = getIstDayBoundsIso(effectiveDate);
           minTimeIso = startIso;
           maxTimeIso = endIso;
-          if (active.targetTime) {
-            targetMs = Date.parse(istDateTimeToIso(effectiveDate, active.targetTime));
-          }
         }
 
         const [searchRes, myRequestsRes, myReportsRes] = await Promise.all([
@@ -193,7 +190,7 @@ export function FindRidesView({
             destinationCustom: active.destinationCustom,
             date: active.date,
             targetTime: active.targetTime,
-            timeWindow: active.timeWindow,
+            windowMins: active.windowMins,
           });
         } else if (rows.length > 0) {
           clearEmptySearchDraft();
@@ -296,7 +293,7 @@ export function FindRidesView({
       destinationCustom: '',
       date: '',
       targetTime: '',
-      timeWindow: '1',
+      windowMins: 60,
       genderPref: 'All',
       sortMode: filters.sortMode,
     });
@@ -331,7 +328,7 @@ export function FindRidesView({
         destinationCustom: source.destinationCustom,
         date: source.date,
         targetTime: source.targetTime,
-        timeWindow: source.timeWindow,
+        windowMins: source.windowMins,
       });
     } else {
       clearEmptySearchDraft();
@@ -676,66 +673,50 @@ export function FindRidesView({
             </div>
           </div>
 
-          {/* Horizontal 3-Column Date, Target Time, Window */}
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2.5 sm:gap-3 pt-1">
-            <div className="space-y-1.5 min-w-0">
-              <label htmlFor="filter-date" className="block text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD] truncate">
-                Date (IST)
-              </label>
-              <input
+          {/* Responsive 3-Column Date, Target Time, Window */}
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-1">
+            <div className="min-w-0">
+              <BotanicalDatePicker
                 id="filter-date"
-                name="date"
-                type="date"
-                min={todayIst}
-                max={maxIstDate}
+                label="Date (IST)"
                 value={filters.date}
-                onChange={(e) => {
-                  const val = e.target.value;
+                minDate={todayIst}
+                maxDate={maxIstDate}
+                allowClear
+                align="left"
+                onChange={(val) =>
                   setFilters((prev) => ({
                     ...prev,
                     date: val && val > maxIstDate ? maxIstDate : val,
-                  }));
-                }}
-                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
-              />
-            </div>
-
-            <div className="space-y-1.5 min-w-0">
-              <label htmlFor="filter-time" className="block text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD] truncate">
-                Target Time
-              </label>
-              <input
-                id="filter-time"
-                name="targetTime"
-                type="time"
-                value={filters.targetTime}
-                onChange={(e) => setFilters((prev) => ({ ...prev, targetTime: e.target.value }))}
-                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
-              />
-            </div>
-
-            <div className="space-y-1.5 min-w-0">
-              <label htmlFor="filter-window" className="block text-xs font-semibold text-[#333A42] dark:text-[#C8D6CD] truncate">
-                Window
-              </label>
-              <select
-                id="filter-window"
-                name="timeWindow"
-                value={filters.timeWindow}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    timeWindow: e.target.value as TimeWindowOption,
                   }))
                 }
-                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-2.5 py-2 text-xs sm:text-sm text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
-              >
-                {TIME_WINDOW_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value} className="dark:bg-[#181D20]">
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+              />
+            </div>
+
+            <div className="min-w-0">
+              <BotanicalTimePicker
+                id="filter-time"
+                label="Target Time"
+                value={filters.targetTime}
+                allowClear
+                align="left"
+                onChange={(val) => setFilters((prev) => ({ ...prev, targetTime: val }))}
+              />
+            </div>
+
+            <div className="min-w-0 min-[360px]:col-span-2 sm:col-span-1">
+              <BotanicalWindowPicker
+                id="filter-window"
+                label="Window"
+                value={filters.windowMins}
+                align="right"
+                onChange={(mins) =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    windowMins: mins,
+                  }))
+                }
+              />
             </div>
           </div>
 

@@ -52,6 +52,38 @@ export function getTodayIstDateString(): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Adds N calendar days to a YYYY-MM-DD string safely in UTC. */
+export function addDaysToYmd(ymd: string, days: number): string {
+  const parts = ymd.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return ymd;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+  return `${String(dt.getUTCFullYear()).padStart(4, '0')}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** Returns tomorrow's YYYY-MM-DD in Asia/Kolkata (IST). */
+export function getTomorrowIstDateString(): string {
+  return addDaysToYmd(getTodayIstDateString(), 1);
+}
+
+/** Converts YYYY-MM-DD to DD/MM/YYYY for consistent cross-browser display. */
+export function formatYmdToDmy(ymd: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim());
+  if (!match) return ymd;
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+/** Converts 24-hour HH:mm to 12-hour hh:mm AM/PM for consistent cross-browser display. */
+export function format24hTo12h(timeStr: string): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(timeStr.trim());
+  if (!match) return timeStr;
+  const h24 = Number(match[1]);
+  const mins = match[2];
+  if (Number.isNaN(h24) || h24 < 0 || h24 > 23) return timeStr;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${mins} ${period}`;
+}
+
 /** Returns YYYY-MM-DD strictly N calendar months ahead of today in IST (default 3 months). */
 export function getMaxIstDateString(monthsAhead = 3): string {
   const { year, month, day } = getIstParts(new Date());

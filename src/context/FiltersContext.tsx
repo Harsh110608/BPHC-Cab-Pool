@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import {
   FILTERS_STORAGE_KEY,
   type SortModeOption,
-  type TimeWindowOption,
 } from '../lib/constants';
 
 export interface RideFiltersState {
@@ -12,7 +11,7 @@ export interface RideFiltersState {
   destinationCustom: string;
   date: string;
   targetTime: string;
-  timeWindow: TimeWindowOption;
+  windowMins: number;
   genderPref: string;
   sortMode: SortModeOption;
 }
@@ -24,7 +23,7 @@ export interface PostRideSearchDraft {
   destinationCustom: string;
   date: string;
   targetTime: string;
-  timeWindow: TimeWindowOption;
+  windowMins: number;
 }
 
 export const EMPTY_RIDE_FILTERS: RideFiltersState = {
@@ -34,7 +33,7 @@ export const EMPTY_RIDE_FILTERS: RideFiltersState = {
   destinationCustom: '',
   date: '',
   targetTime: '',
-  timeWindow: '1',
+  windowMins: 60,
   genderPref: 'All',
   sortMode: 'same_year',
 };

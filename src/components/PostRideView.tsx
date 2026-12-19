@@ -25,23 +25,26 @@ import { computeAcademicYearInfo } from '../lib/academicYear';
 import {
   CO_TRAVELER_PILLS,
   CUSTOM_LOCATION_OPTION,
-  FLEXIBILITY_PILLS,
   formatCoTravelersLabel,
   formatFlexibilityBadge,
   getAllowedGenderPrefs,
   type CoTravelerCount,
   type FlexibilityMins,
   type GenderPref,
-  type TimeWindowOption,
 } from '../lib/constants';
 import { supabase } from '../lib/supabase';
 import {
+  format24hTo12h,
   formatIstDateTime,
+  formatYmdToDmy,
   getMaxIstDateString,
   getTodayIstDateString,
   istDateTimeToIso,
 } from '../lib/time';
 import type { Database } from '../types/database';
+import { BotanicalDatePicker } from './BotanicalDatePicker';
+import { BotanicalTimePicker } from './BotanicalTimePicker';
+import { BotanicalWindowPicker } from './BotanicalWindowPicker';
 import type { ActiveChatTarget } from './ChatModal';
 import { LocationSelect, resolveLocationValue } from './LocationSelect';
 import type { ProfileRow } from './ProfileSetupModal';
@@ -66,11 +69,6 @@ function getIstDateKey(iso: string): string {
   }).formatToParts(new Date(iso));
   const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return `${map.year}-${map.month}-${map.day}`;
-}
-
-function mapWindowToFlexibility(windowOpt?: TimeWindowOption): FlexibilityMins {
-  if (windowOpt === '2' || windowOpt === 'day') return 120;
-  return 60;
 }
 
 export function PostRideView({
@@ -110,11 +108,15 @@ export function PostRideView({
   const [time, setTime] = useState<string>(() => emptySearchDraft?.targetTime || '');
 
   const [flexibilityMins, setFlexibilityMins] = useState<FlexibilityMins>(() =>
-    mapWindowToFlexibility(emptySearchDraft?.timeWindow)
+    emptySearchDraft?.windowMins
+      ? Math.min(360, Math.max(15, emptySearchDraft.windowMins))
+      : 60
   );
   const [hasSearchDraft, setHasSearchDraft] = useState<boolean>(() => Boolean(emptySearchDraft));
   const [editingTripDetails, setEditingTripDetails] = useState(false);
   const [coTravelers, setCoTravelers] = useState<CoTravelerCount>(2);
+  const [isCustomCoTravelers, setIsCustomCoTravelers] = useState(false);
+  const [customCoTravelersInput, setCustomCoTravelersInput] = useState('5');
   const [genderPref, setGenderPref] = useState<GenderPref>('Any');
 
   const displayName = profile.display_name;
@@ -213,6 +215,9 @@ export function PostRideView({
       setTime('');
       setNotes('');
       setFlexibilityMins(60);
+      setCoTravelers(2);
+      setIsCustomCoTravelers(false);
+      setCustomCoTravelersInput('5');
       setHasSearchDraft(false);
       setEditingTripDetails(false);
       setSubmitAttempted(false);
@@ -300,13 +305,21 @@ export function PostRideView({
       return;
     }
 
+    const parsedCustomCo = Number.parseInt(customCoTravelersInput, 10);
+    if (isCustomCoTravelers && (Number.isNaN(parsedCustomCo) || parsedCustomCo < 1 || parsedCustomCo > 15)) {
+      setFormError('Please enter a valid number of co-travelers between 1 and 15.');
+      document.getElementById('post-custom-cotravelers')?.focus();
+      return;
+    }
+    const finalSeats = isCustomCoTravelers ? parsedCustomCo : coTravelers;
+
     const payload = {
       displayName: trimmedName,
       origin: resolvedOrigin,
       destination: resolvedDestination,
       departureIso,
       flexibilityMins,
-      seatsAvailable: coTravelers,
+      seatsAvailable: finalSeats,
       genderPref,
       notes: notes.trim(),
     };
@@ -441,6 +454,8 @@ export function PostRideView({
     setTime('');
     setFlexibilityMins(60);
     setCoTravelers(2);
+    setIsCustomCoTravelers(false);
+    setCustomCoTravelersInput('5');
     setGenderPref('Any');
     setNotes('');
     setFormError(null);
@@ -455,14 +470,9 @@ export function PostRideView({
     !editingTripDetails &&
     Boolean(resolvedOrigin && resolvedDestination && date && time && !isSameRoute);
 
-  let prefilledSummaryDateTime = '';
-  if (showTripSummary) {
-    try {
-      prefilledSummaryDateTime = formatIstDateTime(istDateTimeToIso(date, time));
-    } catch {
-      prefilledSummaryDateTime = `${date} • ${time} IST`;
-    }
-  }
+  const prefilledSummaryDateTime = showTripSummary
+    ? `${formatYmdToDmy(date)} • ${format24hTo12h(time)} IST`
+    : '';
 
   return (
     <div className="space-y-5">
@@ -745,19 +755,14 @@ export function PostRideView({
                   <label htmlFor="post-date" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
                     Departure Date <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
                   </label>
-                  <input
+                  <BotanicalDatePicker
                     id="post-date"
-                    name="date"
-                    type="date"
-                    required
-                    min={todayIst}
-                    max={maxIstDate}
                     value={date}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setDate(val && val > maxIstDate ? maxIstDate : val);
-                    }}
-                    className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
+                    minDate={todayIst}
+                    maxDate={maxIstDate}
+                    invalid={submitAttempted && !date}
+                    align="left"
+                    onChange={(val) => setDate(val && val > maxIstDate ? maxIstDate : val)}
                   />
                   {submitAttempted && !date && (
                     <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Departure date is required.</p>
@@ -768,14 +773,12 @@ export function PostRideView({
                   <label htmlFor="post-time" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
                     Departure Time <span className="text-[#B8544E] dark:text-[#E08983]" aria-hidden="true">*</span>
                   </label>
-                  <input
+                  <BotanicalTimePicker
                     id="post-time"
-                    name="time"
-                    type="time"
-                    required
                     value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                    className="field-input w-full min-h-12 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-[#2D3430] shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF]"
+                    invalid={submitAttempted && !time}
+                    align="right"
+                    onChange={setTime}
                   />
                   {submitAttempted && !time && (
                     <p className="text-xs text-[#B8544E] dark:text-[#E08983]">Departure time is required.</p>
@@ -797,31 +800,17 @@ export function PostRideView({
             </h2>
           </div>
 
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+          <div className="space-y-2">
+            <label htmlFor="post-flexibility" className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
               Time Flexibility
-            </legend>
-            <div className="grid grid-cols-2 min-[380px]:grid-cols-4 gap-2">
-              {FLEXIBILITY_PILLS.map((opt) => {
-                const active = flexibilityMins === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setFlexibilityMins(opt.value)}
-                    className={`min-h-11 rounded-xl border px-2 py-2 text-xs sm:text-sm font-semibold transition duration-200 active:scale-[0.98] cursor-pointer ${
-                      active
-                        ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#232D29] dark:text-[#A8CEB4]'
-                        : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/50 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+            </label>
+            <BotanicalWindowPicker
+              id="post-flexibility"
+              value={flexibilityMins}
+              align="left"
+              onChange={setFlexibilityMins}
+            />
+          </div>
 
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
@@ -830,15 +819,18 @@ export function PostRideView({
             <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
               How many people do you want to split the cab with?
             </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-3 sm:grid-cols-5 gap-2">
               {CO_TRAVELER_PILLS.map((opt) => {
-                const active = coTravelers === opt.value;
+                const active = !isCustomCoTravelers && coTravelers === opt.value;
                 return (
                   <button
                     key={opt.value}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setCoTravelers(opt.value)}
+                    onClick={() => {
+                      setIsCustomCoTravelers(false);
+                      setCoTravelers(opt.value);
+                    }}
                     className={`min-h-11 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold transition duration-200 active:scale-[0.98] cursor-pointer ${
                       active
                         ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#232D29] dark:text-[#A8CEB4]'
@@ -849,7 +841,55 @@ export function PostRideView({
                   </button>
                 );
               })}
+
+              <button
+                type="button"
+                aria-pressed={isCustomCoTravelers}
+                onClick={() => {
+                  setIsCustomCoTravelers(true);
+                  const parsed = Number.parseInt(customCoTravelersInput, 10);
+                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 15) {
+                    setCoTravelers(parsed);
+                  } else {
+                    setCustomCoTravelersInput('5');
+                    setCoTravelers(5);
+                  }
+                }}
+                className={`min-h-11 col-span-2 min-[420px]:col-span-1 rounded-xl border px-3 py-2 text-xs sm:text-sm font-semibold transition duration-200 active:scale-[0.98] cursor-pointer ${
+                  isCustomCoTravelers
+                    ? 'border-[#46604E] bg-[#E1ECE4] text-[#3A5442] ring-2 ring-[#46604E]/20 dark:border-[#7EA88B] dark:bg-[#232D29] dark:text-[#A8CEB4]'
+                    : 'border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] text-[#333A42] hover:bg-[#E1ECE4]/50 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#C8D6CD] dark:hover:bg-[#1C2A24]'
+                }`}
+              >
+                Custom
+              </button>
             </div>
+
+            {isCustomCoTravelers && (
+              <div className="pt-1.5 flex flex-wrap items-center gap-3 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#EFF4F0]/75 px-3 py-2.5 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#1F2629]">
+                <input
+                  id="post-custom-cotravelers"
+                  type="number"
+                  min={1}
+                  max={15}
+                  step={1}
+                  value={customCoTravelersInput}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    setCustomCoTravelersInput(raw);
+                    const parsed = Number.parseInt(raw, 10);
+                    if (!Number.isNaN(parsed)) {
+                      setCoTravelers(Math.min(15, Math.max(1, parsed)));
+                    }
+                  }}
+                  aria-label="Exact number of co-travelers"
+                  className="w-24 rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-3 py-2 text-center text-sm font-semibold tabular-nums text-[#2D3430] focus:border-[#46604E] focus:outline-none dark:border-[rgba(169,201,179,0.22)] dark:bg-[#101915] dark:text-[#EEF3EF] dark:focus:border-[#6BA380]"
+                />
+                <span className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
+                  Enter exact number of co-travelers (1–15)
+                </span>
+              </div>
+            )}
           </fieldset>
 
           <fieldset className="space-y-2">

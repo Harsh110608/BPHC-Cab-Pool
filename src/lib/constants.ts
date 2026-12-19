@@ -119,31 +119,32 @@ export const PRESET_LOCATIONS = [
 export const CUSTOM_LOCATION_OPTION = '__custom__';
 
 export const FLEXIBILITY_PILLS = [
-  { value: 15, label: '±15m' },
-  { value: 30, label: '±30m' },
-  { value: 60, label: '±60m' },
-  { value: 120, label: 'Flexible' },
+  { value: 15, label: '±15 min' },
+  { value: 30, label: '±30 min' },
+  { value: 60, label: '±1 hr' },
+  { value: 120, label: '±2 hr' },
 ] as const;
-export type FlexibilityMins = (typeof FLEXIBILITY_PILLS)[number]['value'];
+export type FlexibilityMins = number;
 
 export const CO_TRAVELER_PILLS = [
   { value: 1, label: '1 person' },
   { value: 2, label: '2 people' },
   { value: 3, label: '3 people' },
-  { value: 4, label: '4+ people' },
+  { value: 4, label: '4 people' },
 ] as const;
-export type CoTravelerCount = (typeof CO_TRAVELER_PILLS)[number]['value'];
+export type CoTravelerCount = number;
 
 export const GENDER_PREF_OPTIONS = ['Any', 'Female Only', 'Male Only'] as const;
 export type GenderPref = (typeof GENDER_PREF_OPTIONS)[number];
 export type ProfileGender = 'male' | 'female';
 
 export const TIME_WINDOW_OPTIONS = [
-  { value: '1', label: '±1 hr' },
-  { value: '2', label: '±2 hrs' },
-  { value: 'day', label: 'Full Day' },
+  { value: 15, label: '±15 min' },
+  { value: 30, label: '±30 min' },
+  { value: 60, label: '±1 hr' },
+  { value: 120, label: '±2 hr' },
 ] as const;
-export type TimeWindowOption = (typeof TIME_WINDOW_OPTIONS)[number]['value'];
+export type TimeWindowOption = number;
 
 export type SortModeOption = 'same_year' | 'soonest';
 
@@ -152,14 +153,17 @@ export const PAGE_SIZE = 25;
 export const FILTERS_STORAGE_KEY = 'bphc_cab_pool_filters';
 
 export function formatCoTravelersLabel(count: number): string {
-  if (count >= 4) return 'Looking for 4+ co-travelers';
   if (count === 1) return 'Looking for 1 co-traveler';
   return `Looking for ${count} co-travelers`;
 }
 
 export function formatFlexibilityBadge(mins: number): string {
-  if (mins >= 120) return 'Flexible';
-  return `±${mins}m`;
+  const safe = Math.min(360, Math.max(15, Math.round(mins || 60)));
+  const hrs = Math.floor(safe / 60);
+  const remMins = safe % 60;
+  if (hrs === 0) return `±${remMins} min`;
+  if (remMins === 0) return `±${hrs} hr`;
+  return `±${hrs} hr ${remMins} min`;
 }
 
 export function getAllowedGenderPrefs(gender: ProfileGender): GenderPref[] {
