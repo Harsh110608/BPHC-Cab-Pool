@@ -10,9 +10,13 @@ interface AssistantModel {
 
 export interface ClassificationResult {
   intent: string;
+  rawIntent: string;
   confidence: number;
   runnerUpConfidence: number;
+  maxCabIntentConfidence: number;
 }
+
+const NON_CAB_INTENTS = new Set(['out_of_scope', 'small_talk', 'greeting', 'thanks']);
 
 const model = rawModel as AssistantModel;
 const vocabIndex = new Map<string, number>(model.vocab.map((feat, idx) => [feat, idx]));
@@ -82,7 +86,13 @@ export function classifyMessage(text: string): ClassificationResult {
   const safeText = typeof text === 'string' ? text.slice(0, MAX_ASSISTANT_INPUT_CHARS) : '';
   const counts = extractFeatureCounts(safeText);
   if (counts.size === 0) {
-    return { intent: 'fallback', confidence: 0, runnerUpConfidence: 0 };
+    return {
+      intent: 'fallback',
+      rawIntent: 'fallback',
+      confidence: 0,
+      runnerUpConfidence: 0,
+      maxCabIntentConfidence: 0,
+    };
   }
 
   const sparseEntries: Array<[number, number]> = [];
@@ -96,7 +106,13 @@ export function classifyMessage(text: string): ClassificationResult {
   }
 
   if (sparseEntries.length === 0 || normSq === 0) {
-    return { intent: 'fallback', confidence: 0, runnerUpConfidence: 0 };
+    return {
+      intent: 'fallback',
+      rawIntent: 'fallback',
+      confidence: 0,
+      runnerUpConfidence: 0,
+      maxCabIntentConfidence: 0,
+    };
   }
 
   const invNorm = 1 / Math.sqrt(normSq);
@@ -120,9 +136,13 @@ export function classifyMessage(text: string): ClassificationResult {
   let top1Idx = 0;
   let top1Prob = -1;
   let top2Prob = -1;
+  let maxCabIntentConfidence = 0;
 
   for (let c = 0; c < numClasses; c += 1) {
     const p = probs[c];
+    if (!NON_CAB_INTENTS.has(model.labels[c]) && p > maxCabIntentConfidence) {
+      maxCabIntentConfidence = p;
+    }
     if (p > top1Prob) {
       top2Prob = top1Prob;
       top1Prob = p;
@@ -133,12 +153,15 @@ export function classifyMessage(text: string): ClassificationResult {
   }
 
   const safeTop2 = Math.max(0, top2Prob);
+  const rawIntent = model.labels[top1Idx];
   const confident =
     top1Prob >= 0.5 || (top1Prob >= 0.42 && top1Prob - safeTop2 >= 0.14);
 
   return {
-    intent: confident ? model.labels[top1Idx] : 'fallback',
+    intent: confident ? rawIntent : 'fallback',
+    rawIntent,
     confidence: top1Prob,
     runnerUpConfidence: safeTop2,
+    maxCabIntentConfidence,
   };
 }

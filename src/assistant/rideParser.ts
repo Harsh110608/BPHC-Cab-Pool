@@ -18,7 +18,9 @@ export interface ParsedRideFields {
   dateError?: string;
   time?: string; // HH:mm
   flexibilityMins?: number;
+  flexibilityCappedFrom?: string;
   coTravelers?: number;
+  requestedCoTravelers?: number;
   coTravelersNote?: string;
   genderPref?: GenderPref;
   genderNote?: string;
@@ -35,7 +37,7 @@ const LOCATION_ALIASES: Array<{ aliases: string[]; value: string }> = [
     value: 'RGIA Airport (Shamshabad)',
   },
   {
-    aliases: ['secunderabad railway station', 'secunderabad station', 'secunderabad', 'secunderbad', 'secbad', 'sc station'],
+    aliases: ['secunderabad railway station', 'secunderabad station', 'secunderabad', 'secunderbad', 'secbad', 'sc station', 'sc'],
     value: 'Secunderabad Railway Station (SC)',
   },
   {
@@ -43,7 +45,7 @@ const LOCATION_ALIASES: Array<{ aliases: string[]; value: string }> = [
     value: 'Kacheguda Railway Station (KCG)',
   },
   {
-    aliases: ['nampally', 'hyderabad deccan', 'deccan station', 'hyb'],
+    aliases: ['nampally', 'hyderabad deccan', 'deccan station', 'hyb', 'hyd'],
     value: 'Nampally / Hyderabad Deccan (HYB)',
   },
   {
@@ -331,7 +333,10 @@ function extractRoutePairLinear(safeText: string): { left?: string; right?: stri
       const leftClean = rawLeft.replace(/^(?:.*\bfrom\s+)/i, '').trim();
 
       const rawRight = safeText.slice(idx + sep.length, idx + sep.length + 80).trim();
-      const rightStopMatch = /\s+(?:on|at|for|tomorrow|today|tmrw|kal|with|ke\s+liye)\b/i.exec(rawRight);
+      const rightStopMatch =
+        /\s+(?:on|at|for|tomorrow|today|tmrw|kal|aaj|parso|parson|subah|savere|dopahar|shaam|sham|raat|rat|with|ke\s+liye|jaana|jana)\b/i.exec(
+          rawRight
+        );
       const rightClean = (rightStopMatch ? rawRight.slice(0, rightStopMatch.index) : rawRight).trim();
 
       const leftLoc = leftClean ? matchSingleLocation(leftClean) : undefined;
@@ -431,7 +436,7 @@ export function parseIstDateFromText(text: string): { date?: string; error?: str
 
   if (/\b(today|aaj)\b/i.test(lower)) return { date: today };
   if (/\b(tomorrow|tmrw|kal)\b/i.test(lower)) return { date: tomorrow };
-  if (/\bday after tomorrow\b/i.test(lower)) {
+  if (/\b(?:day after tomorrow|parso|parson)\b/i.test(lower)) {
     return validateRange(addDaysToYmd(today, 2));
   }
 
@@ -450,14 +455,14 @@ export function parseIstDateFromText(text: string): { date?: string; error?: str
     return validateRange(candidate);
   }
 
-  // "3 Jan", "3rd Jan 2027"
-  const dmTextMatch = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(\d{4}))?\b/i.exec(
+  // "3 Jan", "3Jan", "03Jan", "3rd Jan 2027"
+  const dmTextMatch = /\b(\d{1,2})(?:st|nd|rd|th)?\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s*(\d{4}))?\b/i.exec(
     lower
   );
   if (dmTextMatch) {
     const day = Number(dmTextMatch[1]);
     const month = MONTH_MAP[dmTextMatch[2].toLowerCase()];
-    let year = dmTextMatch[3] ? Number(dmTextMatch[3]) : todayY;
+    const year = dmTextMatch[3] ? Number(dmTextMatch[3]) : todayY;
     let candidate = toYmd(year, month, day);
     if (!dmTextMatch[3] && candidate && candidate < today) {
       candidate = toYmd(todayY + 1, month, day);
@@ -465,14 +470,14 @@ export function parseIstDateFromText(text: string): { date?: string; error?: str
     return validateRange(candidate);
   }
 
-  // "Jan 3", "Jan 3rd 2027"
-  const mdTextMatch = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i.exec(
+  // "Jan 3", "Jan3", "Jan 3rd 2027"
+  const mdTextMatch = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s*(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?\b/i.exec(
     lower
   );
   if (mdTextMatch) {
     const month = MONTH_MAP[mdTextMatch[1].toLowerCase()];
     const day = Number(mdTextMatch[2]);
-    let year = mdTextMatch[3] ? Number(mdTextMatch[3]) : todayY;
+    const year = mdTextMatch[3] ? Number(mdTextMatch[3]) : todayY;
     let candidate = toYmd(year, month, day);
     if (!mdTextMatch[3] && candidate && candidate < today) {
       candidate = toYmd(todayY + 1, month, day);
@@ -498,12 +503,12 @@ export function parseIstDateFromText(text: string): { date?: string; error?: str
 export function parseTimeFromText(text: string): string | undefined {
   const lower = text.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase();
 
-  // Ignore flexibility/duration spans like "2 hours", "30 min"
+  // Ignore flexibility/duration spans and co-traveler numbers
   const stripped = lower
     .replace(/\b\d+(?:\.\d+)?\s*(?:mins?|minutes?|hrs?|hours?)\b/gi, ' ')
-    .replace(/\b\d+\s*(?:people|persons?|seats?|co-?travelers?|log)\b/gi, ' ');
+    .replace(/\b\d+\s*(?:people|persons?|pax|seats?|seater|co-?travelers?|cotravelers?|friends?|log|logo|logon|bande|jan|jane)\b/gi, ' ');
 
-  // 1. Explicit 12-hour with AM/PM: "5pm", "5:30 pm", "6.15am"
+  // 1. Explicit 12-hour with AM/PM: "5pm", "5:30 pm", "6.15am", "9:30PM"
   const amPmMatch = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b/i.exec(stripped);
   if (amPmMatch) {
     const hRaw = Number(amPmMatch[1]);
@@ -516,8 +521,8 @@ export function parseTimeFromText(text: string): string | undefined {
     }
   }
 
-  // 2. Context words ("morning 7", "subah 7:30", "evening 6", "night 10")
-  const ctxBefore = /\b(morning|subah|afternoon|evening|shaam|night|raat)\s+(?:at\s+)?(\d{1,2})(?:[:.](\d{2}))?\b/i.exec(
+  // 2. Context words before number ("morning 7", "subah 6 baje", "savere 7:30", "dopahar 2 baje", "shaam 6", "raat 9 baje")
+  const ctxBefore = /\b(morning|subah|savere|afternoon|dopahar|evening|shaam|sham|night|raat|rat)\s+(?:at\s+)?(\d{1,2})(?:[:.](\d{2}))?(?:\s*baje)?\b/i.exec(
     stripped
   );
   if (ctxBefore) {
@@ -525,10 +530,31 @@ export function parseTimeFromText(text: string): string | undefined {
     const hRaw = Number(ctxBefore[2]);
     const mins = ctxBefore[3] ? Number(ctxBefore[3]) : 0;
     if (hRaw >= 1 && hRaw <= 12 && mins >= 0 && mins <= 59) {
-      const isPm = !['morning', 'subah'].includes(kw);
+      const isAmWord = ['morning', 'subah', 'savere'].includes(kw);
       let h24 = hRaw % 12;
-      if (isPm && hRaw !== 12) h24 += 12;
-      if (kw === 'night' && hRaw === 12) h24 = 0;
+      if (!isAmWord) h24 += 12;
+      if ((kw === 'night' || kw === 'raat' || kw === 'rat') && hRaw === 12) h24 = 0;
+      return `${String(h24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    }
+  }
+
+  // 2b. Number + "baje" with optional trailing context ("6 baje subah", "9 baje raat", "5:30 baje")
+  const bajeMatch = /\b(\d{1,2})(?:[:.](\d{2}))?\s*baje(?:\s+(subah|savere|morning|dopahar|afternoon|shaam|sham|evening|raat|rat|night))?\b/i.exec(
+    stripped
+  );
+  if (bajeMatch) {
+    const hRaw = Number(bajeMatch[1]);
+    const mins = bajeMatch[2] ? Number(bajeMatch[2]) : 0;
+    const kw = (bajeMatch[3] ?? '').toLowerCase();
+    if (hRaw >= 1 && hRaw <= 12 && mins >= 0 && mins <= 59) {
+      if (kw) {
+        const isAmWord = ['morning', 'subah', 'savere'].includes(kw);
+        let h24 = hRaw % 12;
+        if (!isAmWord) h24 += 12;
+        if ((kw === 'night' || kw === 'raat' || kw === 'rat') && hRaw === 12) h24 = 0;
+        return `${String(h24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+      }
+      const h24 = hRaw >= 1 && hRaw <= 6 ? hRaw + 12 : hRaw;
       return `${String(h24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
     }
   }
@@ -553,17 +579,27 @@ export function parseTimeFromText(text: string): string | undefined {
   return undefined;
 }
 
-export function parseCoTravelersFromText(text: string): { count?: number; note?: string } {
+export function parseCoTravelersFromText(text: string): {
+  count?: number;
+  requestedCount?: number;
+  note?: string;
+} {
   const lower = text.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase();
   const explicit =
-    /\b(\d+)\s*(?:people|persons?|pax|seats?|co-?travelers?|cotravelers?|friends?|log)\b/i.exec(
+    /\b(\d+)\s*(?:people|persons?|pax|seats?|seater|co-?travelers?|cotravelers?|friends?|log|logo|logon|bande|jan|jane)\b/i.exec(
       lower
     ) ?? /\b(?:for|with|sharing\s+with)\s+(\d+)\b/i.exec(lower);
 
   if (explicit) {
     const val = Number(explicit[1]);
     if (val >= 1 && val <= 8) return { count: val };
-    if (val > 8) return { count: 8, note: 'Capped co-travelers at our maximum of 8.' };
+    if (val > 8) {
+      return {
+        count: 8,
+        requestedCount: val,
+        note: `Co-travelers capped from ${val} → 8 (maximum allowed)`,
+      };
+    }
   }
 
   // Standalone single number when answering the co-travelers prompt directly
@@ -571,31 +607,51 @@ export function parseCoTravelersFromText(text: string): { count?: number; note?:
   if (trimmedNum) {
     const val = Number(trimmedNum[1]);
     if (val >= 1 && val <= 8) return { count: val };
-    if (val > 8) return { count: 8, note: 'Capped co-travelers at our maximum of 8.' };
+    if (val > 8) {
+      return {
+        count: 8,
+        requestedCount: val,
+        note: `Co-travelers capped from ${val} → 8 (maximum allowed)`,
+      };
+    }
+  }
+
+  return {};
+}
+
+export function parseFlexibilityDetails(text: string): {
+  mins?: number;
+  cappedFromLabel?: string;
+} {
+  const lower = text.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase();
+  const hrMatch = /±?\s*(\d+(?:\.\d+)?)\s*(?:hrs?|hours?)\b/i.exec(lower);
+  if (hrMatch) {
+    const hrs = Number(hrMatch[1]);
+    const mins = Math.round(hrs * 60);
+    if (!Number.isNaN(mins) && mins > 0) {
+      if (mins > 360) {
+        return { mins: 360, cappedFromLabel: `±${hrMatch[1]} hr` };
+      }
+      return { mins: Math.max(15, mins) };
+    }
+  }
+
+  const minMatch = /±?\s*(\d+)\s*(?:mins?|minutes?)\b/i.exec(lower);
+  if (minMatch) {
+    const mins = Number(minMatch[1]);
+    if (!Number.isNaN(mins) && mins > 0) {
+      if (mins > 360) {
+        return { mins: 360, cappedFromLabel: `±${minMatch[1]} min` };
+      }
+      return { mins: Math.max(15, mins) };
+    }
   }
 
   return {};
 }
 
 export function parseFlexibilityFromText(text: string): number | undefined {
-  const lower = text.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase();
-  const hrMatch = /\b(\d+(?:\.\d+)?)\s*(?:hrs?|hours?)\b/i.exec(lower);
-  if (hrMatch) {
-    const mins = Math.round(Number(hrMatch[1]) * 60);
-    if (!Number.isNaN(mins) && mins > 0) {
-      return Math.min(360, Math.max(15, mins));
-    }
-  }
-
-  const minMatch = /\b(\d+)\s*(?:mins?|minutes?)\b/i.exec(lower);
-  if (minMatch) {
-    const mins = Number(minMatch[1]);
-    if (!Number.isNaN(mins) && mins > 0) {
-      return Math.min(360, Math.max(15, mins));
-    }
-  }
-
-  return undefined;
+  return parseFlexibilityDetails(text).mins;
 }
 
 export function parseRideUtterance(
@@ -651,24 +707,28 @@ export function parseRideUtterance(
   const parsedTime = parseTimeFromText(safeText);
   if (parsedTime) result.time = parsedTime;
 
-  const parsedFlex = parseFlexibilityFromText(safeText);
-  if (parsedFlex) result.flexibilityMins = parsedFlex;
+  const parsedFlex = parseFlexibilityDetails(safeText);
+  if (parsedFlex.mins) result.flexibilityMins = parsedFlex.mins;
+  if (parsedFlex.cappedFromLabel) result.flexibilityCappedFrom = parsedFlex.cappedFromLabel;
 
   const parsedSeats = parseCoTravelersFromText(safeText);
   if (parsedSeats.count) result.coTravelers = parsedSeats.count;
+  if (parsedSeats.requestedCount) result.requestedCoTravelers = parsedSeats.requestedCount;
   if (parsedSeats.note) result.coTravelersNote = parsedSeats.note;
 
-  if (/\b(female\s*only|girls?\s*only|ladies\s*only)\b/i.test(lower)) {
+  if (/\b(female\s*only|girls?\s*only|women\s*only|ladies\s*only)\b/i.test(lower)) {
     if (userGender === 'female') {
       result.genderPref = 'Female Only';
     } else {
-      result.genderNote = 'Female Only rides are restricted to Female profiles—kept as Any.';
+      result.genderNote =
+        'Female-only rides are restricted to verified female accounts — switched to Any (you can select Male Only below).';
     }
-  } else if (/\b(male\s*only|boys?\s*only|guys?\s*only)\b/i.test(lower)) {
+  } else if (/\b(male\s*only|boys?\s*only|men\s*only|guys?\s*only)\b/i.test(lower)) {
     if (userGender === 'male') {
       result.genderPref = 'Male Only';
     } else {
-      result.genderNote = 'Male Only rides are restricted to Male profiles—kept as Any.';
+      result.genderNote =
+        'Male-only rides are restricted to verified male accounts — switched to Any (you can select Female Only below).';
     }
   }
 

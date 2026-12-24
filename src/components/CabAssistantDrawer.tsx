@@ -22,10 +22,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { computeQueryNeed, isGarbledOrSpam } from '../assistant/adaptiveRouter';
 import { classifyMessage } from '../assistant/classifier';
 import {
   matchSingleLocation,
   parseCoTravelersFromText,
+  parseFlexibilityDetails,
   parseFlexibilityFromText,
   parseIstDateFromText,
   parseRideUtterance,
@@ -44,6 +46,7 @@ import {
   formatIstDateTime,
   formatRelativeTime,
   formatYmdToDmy,
+  getMaxIstDateString,
   getTodayIstDateString,
   getTomorrowIstDateString,
   istDateTimeToIso,
@@ -174,7 +177,6 @@ interface AssistantMessage {
   isThinking?: boolean;
   bullets?: string[];
   subChips?: HelpSubChip[];
-  showQuickActions?: boolean;
   wizardPrompt?: {
     field: WizardField;
     options: PromptQuickOption[];
@@ -190,6 +192,7 @@ interface AssistantMessage {
     error?: string;
   };
   matchAlert?: MatchAlertData;
+  limitNotices?: string[];
   dispatchCard?: DispatchCardData;
   reportCard?: DraftReportData;
   showMyRidesButton?: boolean;
@@ -258,6 +261,21 @@ function getIstDateKey(iso: string): string {
   }).formatToParts(new Date(iso));
   const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
   return `${map.year}-${map.month}-${map.day}`;
+}
+
+function formatFirstName(raw: string): string {
+  const firstToken = raw.trim().split(/\s+/).find(Boolean) ?? '';
+  if (!firstToken) return 'there';
+  return firstToken.charAt(0).toUpperCase() + firstToken.slice(1).toLowerCase();
+}
+
+function formatPersonName(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'A BPHC student';
+  return trimmed
+    .split(/\s+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ');
 }
 
 function getRotatedLine(lines: string[], idx: number): string {
@@ -346,6 +364,30 @@ function MiniArcIcon({ size = 24 }: { size?: number }) {
   );
 }
 
+interface JarvisEdgeResponse {
+  fallback?: boolean;
+  reason?: string;
+  reply?: string;
+  action?: 'none' | 'show_rides' | 'draft_ride' | 'draft_report';
+  ride_draft?: {
+    origin?: string | null;
+    destination?: string | null;
+    date_iso?: string | null;
+    time_24h?: string | null;
+    window_minutes?: number | null;
+    seats?: number | null;
+    gender_pref?: string | null;
+  } | null;
+  report_draft?: {
+    category?: 'bug' | 'suggestion';
+    title?: string;
+    description?: string;
+  } | null;
+}
+
+const PREWARM_COOLDOWN_MS = 4 * 60 * 1000;
+let lastJarvisPrewarmMs = 0;
+
 const EMPTY_DRAFT: RideDraft = {
   origin: '',
   destination: '',
@@ -372,7 +414,7 @@ export default function CabAssistantDrawer({
   onRideDeployed,
   onReportSubmitted,
 }: CabAssistantDrawerProps) {
-  const safeName = firstName.trim() || 'there';
+  const safeName = formatFirstName(firstName);
   const {
     notifications,
     unreadChatAlerts,
@@ -394,6 +436,8 @@ export default function CabAssistantDrawer({
   const [thinking, setThinking] = useState(false);
 
   const briefedKeysRef = useRef<Set<string>>(new Set());
+  const isSendingRef = useRef(false);
+  const pendingLimitNoticesRef = useRef<string[]>([]);
   const replyTurnRef = useRef(0);
   const timersRef = useRef<number[]>([]);
   const threadEndRef = useRef<HTMLDivElement>(null);
@@ -422,6 +466,15 @@ export default function CabAssistantDrawer({
     if (!isOpen) return;
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isOpen]);
+
+  // Silent Edge Function pre-warm on drawer open (max once per 4 minutes)
+  useEffect(() => {
+    if (!isOpen) return;
+    const now = Date.now();
+    if (now - lastJarvisPrewarmMs < PREWARM_COOLDOWN_MS) return;
+    lastJarvisPrewarmMs = now;
+    void supabase.functions.invoke('jarvis-chat', { body: { warmup: true } }).catch(() => {});
+  }, [isOpen]);
 
   // Automatic Click-to-Brief when opening J.A.R.V.I.S. with unread updates
   useEffect(() => {
@@ -670,7 +723,8 @@ export default function CabAssistantDrawer({
 
   function buildIntentResponse(
     intent: string,
-    turnIdx: number
+    turnIdx: number,
+    rawText = ''
   ): Omit<AssistantMessage, 'id' | 'role'> {
     switch (intent) {
       case 'ios_notifications_help':
@@ -751,21 +805,61 @@ export default function CabAssistantDrawer({
             'Use the top-left Back arrow (<-) inside any submenu to return, or choose Custom Location.',
           ],
         };
-      case 'privacy_and_expiry_help':
+      case 'privacy_and_expiry_help': {
+        const asksContactInfo = /\b(phone|number|whatsapp|contact|mobile|email|mail|gmail)\b/i.test(
+          rawText
+        );
+        return {
+          text: asksContactInfo
+            ? `I can't share anyone's phone number or email address, ${safeName}. Both stay strictly private—once a ride request is accepted, coordinate directly inside the 1-on-1 in-app chat on My Rides.`
+            : getRotatedLine(
+                [
+                  `Privacy protocols are locked down by default, ${safeName}:`,
+                  `Your contact details stay off the public board completely, ${safeName}:`,
+                  `Here's how we safeguard student data across campus, ${safeName}:`,
+                ],
+                turnIdx
+              ),
+          bullets: [
+            'No phone numbers or shared emails: Phone numbers are never collected, and verified @hyderabad.bits-pilani.ac.in emails are used only for login/alerts—never shared with other students.',
+            'Private 1-on-1 chats: Ride chats stay strictly between approved co-travelers—even J.A.R.V.I.S. cannot read your private chat messages—and all rides, requests, and chats auto-delete 2 hours after expiry.',
+            'Gender-isolated rides: Male Only and Female Only rides are strictly locked to matching verified profiles.',
+          ],
+        };
+      }
+      case 'garbled_spam':
+        return {
+          text: `That transmission came through garbled, ${safeName}. Send a clear request about your rides, alerts, or tap a command above.`,
+        };
+      case 'small_talk': {
+        const lowerRaw = rawText.toLowerCase();
+        if (/\b(who are you|what are you|what can you do)\b/.test(lowerRaw)) {
+          return {
+            text: `I'm J.A.R.V.I.S., your BPHC Cab Pool concierge, ${safeName}. I can check your ride approvals, deploy a cab for you, explain alerts, or log a bug or idea.`,
+          };
+        }
         return {
           text: getRotatedLine(
             [
-              `Privacy protocols are locked down by default, ${safeName}:`,
-              `Your contact details stay off the public board completely, ${safeName}:`,
-              `Here's how we safeguard student data across campus, ${safeName}:`,
+              `All systems running at peak efficiency, ${safeName}. Need me to check your rides, deploy a cab, or sort out alerts?`,
+              `Running smoothly as ever, ${safeName}. Tell me where you're heading or ask for a quick ride briefing.`,
+              `At 100% readiness, ${safeName}. Want to check pending requests, post a cab, or configure notifications?`,
             ],
             turnIdx
           ),
-          bullets: [
-            'Zero stored phone numbers — numbers are never asked on signup or posting; coordinate only inside approved 1-on-1 chats.',
-            'Strict @hyderabad.bits-pilani.ac.in Google verification + gender-isolated Male Only / Female Only rides.',
-            'All rides, requests, and chat histories auto-delete 2 hours after the ride expires.',
-          ],
+        };
+      }
+      case 'out_of_scope':
+        return {
+          text: getRotatedLine(
+            [
+              `I'm calibrated exclusively for BPHC Cab Pool and Hyderabad campus transit, ${safeName}—I can help you find rides, post a cab, or check your requests.`,
+              `Afraid that's outside my campus transit remit, ${safeName}. Say the word if you'd like to deploy a ride, check approvals, or manage alerts.`,
+              `My protocols are dedicated strictly to BITS Hyderabad cab sharing, ${safeName}. Want me to check your upcoming rides or post a trip?`,
+              `That falls outside BPHC Cab Pool operations, ${safeName}—let me know if you need a ride to RGIA, a station, or campus.`,
+            ],
+            turnIdx
+          ),
         };
       case 'thanks':
         return {
@@ -1005,7 +1099,7 @@ export default function CabAssistantDrawer({
               m.id === msgId
                 ? {
                     ...m,
-                    text: `You're matched with ${targetChat.partnerName}, ${safeName}! Next step: open the private chat box to coordinate.`,
+                    text: `You're matched with ${formatPersonName(targetChat.partnerName)}, ${safeName}! Next step: open the private chat box to coordinate.`,
                     statusLoading: false,
                     bullets: [
                       '1. Tap Open Chat below (or go to My Rides -> Open Chat).',
@@ -1083,143 +1177,242 @@ export default function CabAssistantDrawer({
     [userId, safeName, unreadChatAlerts]
   );
 
-  const runLiveRideStatusCheck = useCallback(async () => {
-    const msgId = makeId();
-    const sweepLine = getRotatedLine(
-      [
-        `Running a live sweep of your active dispatches, ${safeName}...`,
-        `Scanning your posted rides and incoming requests, ${safeName}...`,
-        `Pulling your current cab telemetry, ${safeName}...`,
-      ],
-      replyTurnRef.current++
-    );
-
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: msgId,
-        role: 'assistant',
-        text: sweepLine,
-        statusLoading: true,
-      },
+  const fetchLiveRideStatus = useCallback(async (): Promise<{
+    posted: PostedRideSummary[];
+    outgoing: OutgoingRequestSummary[];
+  }> => {
+    const [postedRes, outgoingRes] = await Promise.all([
+      supabase
+        .from('rides')
+        .select('id, origin, destination, departure_time, flexibility_mins, status')
+        .eq('user_id', userId)
+        .order('departure_time', { ascending: true }),
+      supabase
+        .from('ride_requests')
+        .select(
+          'id, ride_id, status, rides(id, display_name, origin, destination, departure_time, flexibility_mins)'
+        )
+        .eq('requester_id', userId)
+        .order('created_at', { ascending: false }),
     ]);
 
-    try {
-      const [postedRes, outgoingRes] = await Promise.all([
-        supabase
-          .from('rides')
-          .select('id, origin, destination, departure_time, flexibility_mins, status')
-          .eq('user_id', userId)
-          .order('departure_time', { ascending: true }),
-        supabase
-          .from('ride_requests')
-          .select(
-            'id, ride_id, status, rides(id, display_name, origin, destination, departure_time, flexibility_mins)'
-          )
-          .eq('requester_id', userId)
-          .order('created_at', { ascending: false }),
-      ]);
+    if (postedRes.error) throw postedRes.error;
+    if (outgoingRes.error) throw outgoingRes.error;
 
-      if (postedRes.error) throw postedRes.error;
-      if (outgoingRes.error) throw outgoingRes.error;
+    const activePostedRaw = (postedRes.data ?? []).filter(
+      (r) => !isRideExpired(r.departure_time, r.flexibility_mins)
+    );
 
-      const activePostedRaw = (postedRes.data ?? []).filter(
-        (r) => !isRideExpired(r.departure_time, r.flexibility_mins)
-      );
+    const reqCountsByRide = new Map<string, { pending: number; accepted: number }>();
+    if (activePostedRaw.length > 0) {
+      const postedIds = activePostedRaw.map((r) => r.id);
+      const { data: incomingRows } = await supabase
+        .from('ride_requests')
+        .select('ride_id, status')
+        .in('ride_id', postedIds);
 
-      const reqCountsByRide = new Map<string, { pending: number; accepted: number }>();
-      if (activePostedRaw.length > 0) {
-        const postedIds = activePostedRaw.map((r) => r.id);
-        const { data: incomingRows } = await supabase
-          .from('ride_requests')
-          .select('ride_id, status')
-          .in('ride_id', postedIds);
-
-        for (const row of incomingRows ?? []) {
-          const entry = reqCountsByRide.get(row.ride_id) ?? { pending: 0, accepted: 0 };
-          if (row.status === 'pending') entry.pending += 1;
-          if (row.status === 'accepted') entry.accepted += 1;
-          reqCountsByRide.set(row.ride_id, entry);
-        }
+      for (const row of incomingRows ?? []) {
+        const entry = reqCountsByRide.get(row.ride_id) ?? { pending: 0, accepted: 0 };
+        if (row.status === 'pending') entry.pending += 1;
+        if (row.status === 'accepted') entry.accepted += 1;
+        reqCountsByRide.set(row.ride_id, entry);
       }
-
-      const posted: PostedRideSummary[] = activePostedRaw.map((r) => {
-        const counts = reqCountsByRide.get(r.id) ?? { pending: 0, accepted: 0 };
-        return {
-          id: r.id,
-          origin: r.origin,
-          destination: r.destination,
-          departureTime: r.departure_time,
-          status: r.status,
-          pendingCount: counts.pending,
-          acceptedCount: counts.accepted,
-        };
-      });
-
-      interface OutgoingJoinedRow {
-        id: string;
-        ride_id: string;
-        status: string;
-        rides: {
-          id: string;
-          display_name: string;
-          origin: string;
-          destination: string;
-          departure_time: string;
-          flexibility_mins: number;
-        } | null;
-      }
-
-      const outgoing: OutgoingRequestSummary[] = (
-        (outgoingRes.data ?? []) as unknown as OutgoingJoinedRow[]
-      )
-        .filter((req) => req.rides && !isRideExpired(req.rides.departure_time, req.rides.flexibility_mins))
-        .map((req) => ({
-          id: req.id,
-          rideId: req.ride_id,
-          origin: req.rides!.origin,
-          destination: req.rides!.destination,
-          departureTime: req.rides!.departure_time,
-          posterName: req.rides!.display_name,
-          status: req.status,
-        }));
-
-      const summaryText =
-        posted.length === 0 && outgoing.length === 0
-          ? `Radar's completely clear, ${safeName}—no active rides on the board right now. Shall I deploy one for you?`
-          : `Telemetry locked, ${safeName}: ${posted.length} active posted ride${posted.length === 1 ? '' : 's'} and ${outgoing.length} outgoing request${outgoing.length === 1 ? '' : 's'}.`;
-
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msgId
-            ? {
-                ...m,
-                text: summaryText,
-                statusLoading: false,
-                statusData: { posted, outgoing },
-              }
-            : m
-        )
-      );
-    } catch (err) {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === msgId
-            ? {
-                ...m,
-                text: `Telemetry hiccup, ${safeName}—couldn't reach your live rides right now.`,
-                statusLoading: false,
-                statusData: {
-                  posted: [],
-                  outgoing: [],
-                  error: err instanceof Error ? err.message : 'Network error',
-                },
-              }
-            : m
-        )
-      );
     }
-  }, [userId, safeName]);
+
+    const posted: PostedRideSummary[] = activePostedRaw.map((r) => {
+      const counts = reqCountsByRide.get(r.id) ?? { pending: 0, accepted: 0 };
+      return {
+        id: r.id,
+        origin: r.origin,
+        destination: r.destination,
+        departureTime: r.departure_time,
+        status: r.status,
+        pendingCount: counts.pending,
+        acceptedCount: counts.accepted,
+      };
+    });
+
+    interface OutgoingJoinedRow {
+      id: string;
+      ride_id: string;
+      status: string;
+      rides: {
+        id: string;
+        display_name: string;
+        origin: string;
+        destination: string;
+        departure_time: string;
+        flexibility_mins: number;
+      } | null;
+    }
+
+    const outgoing: OutgoingRequestSummary[] = (
+      (outgoingRes.data ?? []) as unknown as OutgoingJoinedRow[]
+    )
+      .filter((req) => req.rides && !isRideExpired(req.rides.departure_time, req.rides.flexibility_mins))
+      .map((req) => ({
+        id: req.id,
+        rideId: req.ride_id,
+        origin: req.rides!.origin,
+        destination: req.rides!.destination,
+        departureTime: req.rides!.departure_time,
+        posterName: formatPersonName(req.rides!.display_name),
+        status: req.status,
+      }));
+
+    return { posted, outgoing };
+  }, [userId]);
+
+  const buildStatusHeadline = useCallback(
+    (
+      posted: PostedRideSummary[],
+      outgoing: OutgoingRequestSummary[],
+      userQuery = '',
+      turnIdx = 0
+    ): string => {
+      if (posted.length === 0 && outgoing.length === 0) {
+        return getRotatedLine(
+          [
+            `All clear on your board, ${safeName}—no active rides or pending requests right now. Want me to deploy one for you?`,
+            `Nothing active at the moment, ${safeName}. Whenever you're ready to travel, just tell me the route.`,
+            `Your ride schedule is wide open, ${safeName}—no posted trips or outgoing requests yet.`,
+          ],
+          turnIdx
+        );
+      }
+
+      const lower = userQuery.toLowerCase();
+      const totalIncomingPending = posted.reduce((acc, r) => acc + r.pendingCount, 0);
+      const totalIncomingAccepted = posted.reduce((acc, r) => acc + r.acceptedCount, 0);
+      const acceptedOutgoing = outgoing.filter((o) => o.status === 'accepted');
+      const pendingOutgoing = outgoing.filter((o) => o.status === 'pending');
+
+      if (/\b(accepted|accept|confirm(?:ed)?|approved|joined|anyone)\b/i.test(lower)) {
+        const matchedPosted = posted.find((r) => r.acceptedCount > 0);
+        if (matchedPosted) {
+          const pendingNote =
+            matchedPosted.pendingCount > 0
+              ? `and ${matchedPosted.pendingCount} more request${matchedPosted.pendingCount === 1 ? '' : 's'} waiting for review`
+              : 'with no pending requests waiting';
+          return `Yes, ${safeName} — you have ${matchedPosted.acceptedCount} confirmed co-traveler${matchedPosted.acceptedCount === 1 ? '' : 's'} on your ${matchedPosted.origin} → ${matchedPosted.destination} ride (${formatIstDateTime(matchedPosted.departureTime)}), ${pendingNote}.`;
+        }
+        if (acceptedOutgoing.length > 0) {
+          const first = acceptedOutgoing[0];
+          return `Yes, ${safeName} — ${formatFirstName(first.posterName)} accepted your request for ${first.origin} → ${first.destination} (${formatIstDateTime(first.departureTime)}). Open My Rides to chat.`;
+        }
+        if (totalIncomingPending > 0) {
+          return `Not just yet, ${safeName} — nobody is confirmed yet, though you have ${totalIncomingPending} incoming request${totalIncomingPending === 1 ? '' : 's'} waiting for your approval.`;
+        }
+        if (pendingOutgoing.length > 0) {
+          return `Not just yet, ${safeName} — ${pendingOutgoing.length} outgoing request${pendingOutgoing.length === 1 ? ' is' : 's are'} still awaiting the poster's reply.`;
+        }
+        return `Not just yet, ${safeName} — no one has joined your active ride so far. I'll ping you the moment a request arrives.`;
+      }
+
+      if (/\b(pending|waiting|requests?)\b/i.test(lower)) {
+        if (totalIncomingPending === 0 && pendingOutgoing.length === 0) {
+          return `No pending requests waiting on either side, ${safeName}${totalIncomingAccepted + acceptedOutgoing.length > 0 ? ' — your confirmed matches are ready below.' : '.'}`;
+        }
+        const parts: string[] = [];
+        if (totalIncomingPending > 0) {
+          parts.push(
+            `${totalIncomingPending} incoming request${totalIncomingPending === 1 ? '' : 's'} needing your decision`
+          );
+        }
+        if (pendingOutgoing.length > 0) {
+          parts.push(
+            `${pendingOutgoing.length} outgoing request${pendingOutgoing.length === 1 ? '' : 's'} awaiting a reply`
+          );
+        }
+        return `Right now, ${safeName}, you have ${parts.join(' and ')}.`;
+      }
+
+      return getRotatedLine(
+        [
+          `Here's where things stand, ${safeName}: ${posted.length} active ride${posted.length === 1 ? '' : 's'} (${totalIncomingAccepted} confirmed, ${totalIncomingPending} pending) and ${outgoing.length} outgoing request${outgoing.length === 1 ? '' : 's'}.`,
+          `Quick check complete, ${safeName} — ${posted.length} posted trip${posted.length === 1 ? '' : 's'} and ${outgoing.length} request${outgoing.length === 1 ? '' : 's'} active right now.`,
+          `All caught up, ${safeName}. You currently have ${posted.length} live cab${posted.length === 1 ? '' : 's'} and ${outgoing.length} outgoing request${outgoing.length === 1 ? '' : 's'}.`,
+        ],
+        turnIdx
+      );
+    },
+    [safeName]
+  );
+
+  const runLiveRideStatusCheck = useCallback(
+    async (userQuery = '', targetMsgId?: string, overrideHeadline?: string) => {
+      const msgId = targetMsgId ?? makeId();
+      const turnIdx = replyTurnRef.current;
+      replyTurnRef.current += 1;
+
+      if (!targetMsgId) {
+        const sweepLine = getRotatedLine(
+          [
+            `Checking your active rides, ${safeName}...`,
+            `Scanning your current bookings and requests, ${safeName}...`,
+            `Pulling your latest cab updates, ${safeName}...`,
+          ],
+          turnIdx
+        );
+        setMessages((prev) => [
+          ...prev,
+          { id: msgId, role: 'assistant', text: sweepLine, statusLoading: true },
+        ]);
+      } else {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  text: overrideHeadline ?? `Checking your active rides, ${safeName}...`,
+                  isThinking: false,
+                  statusLoading: true,
+                }
+              : m
+          )
+        );
+      }
+
+      try {
+        const { posted, outgoing } = await fetchLiveRideStatus();
+        const summaryText =
+          overrideHeadline ?? buildStatusHeadline(posted, outgoing, userQuery, turnIdx);
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  text: summaryText,
+                  isThinking: false,
+                  statusLoading: false,
+                  statusData: { posted, outgoing },
+                }
+              : m
+          )
+        );
+      } catch (err) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  text: `Couldn't pull your live rides just now, ${safeName}.`,
+                  isThinking: false,
+                  statusLoading: false,
+                  statusData: {
+                    posted: [],
+                    outgoing: [],
+                    error: err instanceof Error ? err.message : 'Network error',
+                  },
+                }
+              : m
+          )
+        );
+      }
+    },
+    [safeName, fetchLiveRideStatus, buildStatusHeadline]
+  );
 
   function openReportCard(category: ReportCategory, prefilledText = '') {
     const trimmed = prefilledText.trim();
@@ -1411,9 +1604,15 @@ export default function CabAssistantDrawer({
     showDispatchCard(draft, prefix);
   }
 
-  function showDispatchCard(draft: RideDraft, prefix = '') {
+  function showDispatchCard(draft: RideDraft, prefix = '', explicitNotices?: string[]) {
+    const notices =
+      explicitNotices && explicitNotices.length > 0
+        ? explicitNotices
+        : pendingLimitNoticesRef.current;
+    pendingLimitNoticesRef.current = [];
     scheduleAssistantReply(() => ({
       text: `${prefix}Tactical brief compiled, ${safeName}. Confirm launch when ready:`.trim(),
+      limitNotices: notices.length > 0 ? notices : undefined,
       dispatchCard: {
         draft,
         state: 'ready',
@@ -1479,6 +1678,69 @@ export default function CabAssistantDrawer({
     }
   }
 
+  function collectRideLimitNotices(
+    rawMessage: string,
+    draftPayload?: JarvisEdgeResponse['ride_draft']
+  ): string[] {
+    const notices: string[] = [];
+    const seen = new Set<string>();
+    const addNotice = (msg: string) => {
+      if (!seen.has(msg)) {
+        seen.add(msg);
+        notices.push(msg);
+      }
+    };
+
+    const seatParse = parseCoTravelersFromText(rawMessage);
+    if (seatParse.requestedCount && seatParse.requestedCount > 8) {
+      addNotice(`Co-travelers capped from ${seatParse.requestedCount} → 8 (maximum allowed)`);
+    } else if (
+      typeof draftPayload?.seats === 'number' &&
+      Number.isFinite(draftPayload.seats) &&
+      draftPayload.seats > 8
+    ) {
+      addNotice(`Co-travelers capped from ${Math.round(draftPayload.seats)} → 8 (maximum allowed)`);
+    } else if (
+      typeof draftPayload?.seats === 'number' &&
+      Number.isFinite(draftPayload.seats) &&
+      draftPayload.seats < 1
+    ) {
+      addNotice('Co-travelers adjusted to 1 (minimum allowed)');
+    }
+
+    const flexParse = parseFlexibilityDetails(rawMessage);
+    if (flexParse.cappedFromLabel) {
+      addNotice(`Time flexibility capped from ${flexParse.cappedFromLabel} → ±6 hr (maximum allowed)`);
+    } else if (
+      typeof draftPayload?.window_minutes === 'number' &&
+      Number.isFinite(draftPayload.window_minutes) &&
+      draftPayload.window_minutes > 360
+    ) {
+      const hrs = Number((draftPayload.window_minutes / 60).toFixed(1));
+      addNotice(`Time flexibility capped from ±${hrs} hr → ±6 hr (maximum allowed)`);
+    }
+
+    const lower = rawMessage.toLowerCase();
+    const askedFemaleOnly =
+      /\b(female\s*only|girls?\s*only|women\s*only|ladies\s*only)\b/i.test(lower) ||
+      draftPayload?.gender_pref === 'Female Only';
+    const askedMaleOnly =
+      /\b(male\s*only|boys?\s*only|men\s*only|guys?\s*only)\b/i.test(lower) ||
+      draftPayload?.gender_pref === 'Male Only';
+
+    if (askedFemaleOnly && userGender === 'male') {
+      addNotice(
+        'Female-only rides are restricted to verified female accounts — switched to Any (you can select Male Only below).'
+      );
+    } else if (askedMaleOnly && userGender === 'female') {
+      addNotice(
+        'Male-only rides are restricted to verified male accounts — switched to Any (you can select Female Only below).'
+      );
+    }
+
+    return notices;
+  }
+
   function startPostRideFlow(initialUtterance = '') {
     const parsed = initialUtterance
       ? parseRideUtterance(initialUtterance, userGender)
@@ -1494,6 +1756,11 @@ export default function CabAssistantDrawer({
       genderPref: parsed.genderPref ?? 'Any',
       notes: parsed.notes ?? '',
     };
+
+    const collectedNotices = initialUtterance
+      ? collectRideLimitNotices(initialUtterance)
+      : [];
+    pendingLimitNoticesRef.current = collectedNotices;
 
     setRideDraft(nextDraft);
 
@@ -1511,8 +1778,6 @@ export default function CabAssistantDrawer({
 
     const notesPrefix = [
       parsed.dateError,
-      parsed.coTravelersNote,
-      parsed.genderNote,
       capturedParts.length > 0 ? `Locked in — ${capturedParts.join(' • ')}.` : '',
     ]
       .filter(Boolean)
@@ -1695,61 +1960,349 @@ export default function CabAssistantDrawer({
     );
   }
 
+  function applyStructuredRideDraft(
+    replyText: string,
+    draftPayload: NonNullable<JarvisEdgeResponse['ride_draft']>,
+    targetMsgId: string,
+    rawUserMessage: string
+  ) {
+    const allowedPrefs = getAllowedGenderPrefs(userGender);
+    const today = getTodayIstDateString();
+    const maxDate = getMaxIstDateString(3);
+    const localParsed = parseRideUtterance(rawUserMessage, userGender);
+
+    let originClean = draftPayload.origin
+      ? matchSingleLocation(draftPayload.origin) ?? draftPayload.origin.trim().slice(0, 60)
+      : localParsed.origin ?? '';
+    const destClean = draftPayload.destination
+      ? matchSingleLocation(draftPayload.destination) ?? draftPayload.destination.trim().slice(0, 60)
+      : localParsed.destination ?? '';
+
+    if (!originClean && destClean && destClean !== 'BPHC Campus (Main Gate)') {
+      originClean = 'BPHC Campus (Main Gate)';
+    }
+
+    let dateClean = '';
+    if (draftPayload.date_iso && /^\d{4}-\d{2}-\d{2}$/.test(draftPayload.date_iso)) {
+      if (draftPayload.date_iso >= today && draftPayload.date_iso <= maxDate) {
+        dateClean = draftPayload.date_iso;
+      } else if (draftPayload.date_iso < today && !/\b202\d\b/.test(rawUserMessage)) {
+        const [yStr, mStr, dStr] = draftPayload.date_iso.split('-');
+        const rolled = `${Number(yStr) + 1}-${mStr}-${dStr}`;
+        if (rolled >= today && rolled <= maxDate) {
+          dateClean = rolled;
+        }
+      }
+    }
+    if (!dateClean && localParsed.date) {
+      dateClean = localParsed.date;
+    }
+
+    const timeClean =
+      draftPayload.time_24h && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(draftPayload.time_24h)
+        ? draftPayload.time_24h
+        : localParsed.time ?? '';
+    const flexClean =
+      typeof draftPayload.window_minutes === 'number' && Number.isFinite(draftPayload.window_minutes)
+        ? Math.min(360, Math.max(15, Math.round(draftPayload.window_minutes)))
+        : localParsed.flexibilityMins ?? 60;
+    const seatsClean =
+      typeof draftPayload.seats === 'number' && Number.isFinite(draftPayload.seats)
+        ? Math.min(8, Math.max(1, Math.round(draftPayload.seats)))
+        : localParsed.coTravelers ?? null;
+    const rawPref = draftPayload.gender_pref ?? localParsed.genderPref ?? 'Any';
+    const genderClean: GenderPref = allowedPrefs.includes(rawPref as GenderPref)
+      ? (rawPref as GenderPref)
+      : 'Any';
+
+    const limitNotices = collectRideLimitNotices(rawUserMessage, draftPayload);
+
+    const merged: RideDraft = {
+      origin: originClean,
+      destination: destClean && destClean.toLowerCase() !== originClean.toLowerCase() ? destClean : '',
+      date: dateClean,
+      time: timeClean,
+      flexibilityMins: flexClean,
+      coTravelers: seatsClean,
+      genderPref: genderClean,
+      notes: localParsed.notes ?? '',
+    };
+
+    setRideDraft(merged);
+
+    const allReady = Boolean(
+      merged.origin &&
+        merged.destination &&
+        merged.date &&
+        merged.time &&
+        merged.coTravelers
+    );
+
+    if (allReady) {
+      setWizardField(null);
+      pendingLimitNoticesRef.current = [];
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === targetMsgId
+            ? {
+                ...m,
+                text: replyText,
+                isThinking: false,
+                limitNotices: limitNotices.length > 0 ? limitNotices : undefined,
+                dispatchCard: { draft: merged, state: 'ready' },
+              }
+            : m
+        )
+      );
+      return;
+    }
+
+    pendingLimitNoticesRef.current = limitNotices;
+    setMessages((prev) =>
+      prev.map((m) => (m.id === targetMsgId ? { ...m, text: replyText, isThinking: false } : m))
+    );
+    promptNextWizardField(merged);
+  }
+
+  function resolveFastPathIntent(rawText: string, predictedIntent: string): string {
+    const cleaned = rawText
+      .toLowerCase()
+      .replace(/[!.,?]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (/^(hi+|hey+|hello+|yo|sup)$/.test(cleaned)) return 'greeting';
+    if (/^(thanks|thank you|thx|ty|ok|okay|cool|bye)$/.test(cleaned)) return 'thanks';
+    if (cleaned === 'status' || cleaned === 'my rides') return 'check_ride_status';
+    if (cleaned === 'post ride' || cleaned === 'deploy ride') return 'post_ride';
+    if (cleaned === 'help') return 'help_menu';
+    if (cleaned === 'cancel' || cleaned === 'abort' || cleaned === 'stop') return 'cancel_idle';
+    return predictedIntent;
+  }
+
+  function executeLocalIntent(intent: string, rawText: string, existingMsgId?: string) {
+    const resolvedIntent = resolveFastPathIntent(rawText, intent);
+
+    if (resolvedIntent === 'help_menu') {
+      if (existingMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== existingMsgId));
+      }
+      handleQuickHelpMenu();
+      return;
+    }
+
+    if (resolvedIntent === 'cancel_idle') {
+      const payload: Omit<AssistantMessage, 'id' | 'role'> = {
+        text: `Standing down, ${safeName}. Let me know whenever you need a hand.`,
+      };
+      if (existingMsgId) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === existingMsgId ? { id: existingMsgId, role: 'assistant', ...payload } : m))
+        );
+      } else {
+        scheduleAssistantReply(() => payload);
+      }
+      return;
+    }
+
+    if (resolvedIntent === 'post_ride') {
+      if (existingMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== existingMsgId));
+      }
+      startPostRideFlow(rawText);
+      return;
+    }
+
+    if (resolvedIntent === 'summarize_activity') {
+      if (existingMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== existingMsgId));
+      }
+      void runLiveSummaryOrCoach('summary');
+      return;
+    }
+
+    if (resolvedIntent === 'navigation_help') {
+      if (existingMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== existingMsgId));
+      }
+      void runLiveSummaryOrCoach('coach');
+      return;
+    }
+
+    if (resolvedIntent === 'check_ride_status') {
+      void runLiveRideStatusCheck(rawText, existingMsgId);
+      return;
+    }
+
+    if (resolvedIntent === 'report_bug') {
+      if (existingMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== existingMsgId));
+      }
+      openReportCard('bug', rawText);
+      return;
+    }
+
+    if (resolvedIntent === 'submit_suggestion') {
+      if (existingMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== existingMsgId));
+      }
+      openReportCard('suggestion', rawText);
+      return;
+    }
+
+    if (resolvedIntent === 'fallback') {
+      const payload: Omit<AssistantMessage, 'id' | 'role'> = {
+        text: `I didn't quite catch that, ${safeName}. Ask me about your rides, have me deploy one, or pick a command from the bar above.`,
+      };
+      if (existingMsgId) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === existingMsgId ? { id: existingMsgId, role: 'assistant', ...payload } : m))
+        );
+      } else {
+        scheduleAssistantReply(() => payload);
+      }
+      return;
+    }
+
+    if (existingMsgId) {
+      const turnIdx = replyTurnRef.current;
+      replyTurnRef.current += 1;
+      const payload = buildIntentResponse(resolvedIntent, turnIdx, rawText);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === existingMsgId ? { id: existingMsgId, role: 'assistant', ...payload } : m))
+      );
+      return;
+    }
+
+    scheduleAssistantReply((turnIdx) => buildIntentResponse(resolvedIntent, turnIdx, rawText));
+  }
+
   function handleSendMessage(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmed = inputText.trim();
-    if (!trimmed || thinking) return;
+    if (!trimmed || thinking || isSendingRef.current) return;
 
     setInputText('');
+
+    if (isGarbledOrSpam(trimmed)) {
+      setMessages((prev) => [...prev, { id: makeId(), role: 'user', text: trimmed }]);
+      executeLocalIntent('garbled_spam', trimmed);
+      return;
+    }
 
     if (wizardField) {
       applyWizardAnswer(wizardField, trimmed);
       return;
     }
 
+    const recentHistory = messages
+      .filter((m) => !m.isThinking && !m.statusLoading && m.text.trim().length > 0)
+      .slice(-4)
+      .map((m) => ({
+        role: m.role,
+        text: m.text.slice(0, 400),
+      }));
+
     setMessages((prev) => [...prev, { id: makeId(), role: 'user', text: trimmed }]);
 
-    const { intent } = classifyMessage(trimmed);
+    const {
+      intent,
+      rawIntent,
+      confidence,
+      runnerUpConfidence,
+      maxCabIntentConfidence,
+    } = classifyMessage(trimmed);
+    const { needScore, bypassRemote, localOverrideIntent } = computeQueryNeed(
+      trimmed,
+      confidence,
+      runnerUpConfidence,
+      false,
+      rawIntent,
+      maxCabIntentConfidence
+    );
 
-    if (intent === 'post_ride') {
-      startPostRideFlow(trimmed);
+    if (bypassRemote) {
+      executeLocalIntent(localOverrideIntent ?? intent, trimmed);
       return;
     }
 
-    if (intent === 'summarize_activity') {
-      void runLiveSummaryOrCoach('summary');
-      return;
-    }
+    const thinkingId = makeId();
+    const turnIdx = replyTurnRef.current;
+    replyTurnRef.current += 1;
+    const telemetryText = TELEMETRY_LINES[turnIdx % TELEMETRY_LINES.length];
 
-    if (intent === 'navigation_help') {
-      void runLiveSummaryOrCoach('coach');
-      return;
-    }
+    isSendingRef.current = true;
+    setThinking(true);
+    setMessages((prev) => [
+      ...prev,
+      { id: thinkingId, role: 'assistant', text: telemetryText, isThinking: true },
+    ]);
 
-    if (intent === 'check_ride_status') {
-      void runLiveRideStatusCheck();
-      return;
-    }
+    void (async () => {
+      try {
+        const { data, error } = await supabase.functions.invoke<JarvisEdgeResponse>('jarvis-chat', {
+          body: {
+            message: trimmed,
+            history: recentHistory,
+            clientNeedScore: needScore,
+          },
+        });
 
-    if (intent === 'report_bug') {
-      openReportCard('bug', trimmed);
-      return;
-    }
+        if (error || !data || data.fallback || !data.reply?.trim()) {
+          executeLocalIntent(intent, trimmed, thinkingId);
+          return;
+        }
 
-    if (intent === 'submit_suggestion') {
-      openReportCard('suggestion', trimmed);
-      return;
-    }
+        const cleanReply = data.reply.trim();
+        const action = data.action ?? 'none';
 
-    if (intent === 'fallback') {
-      scheduleAssistantReply(() => ({
-        text: `I didn't quite catch that transmission, ${safeName}. Ask me to summarize your updates, guide your next step, deploy a ride, or pick a quick command below.`,
-        showQuickActions: true,
-      }));
-      return;
-    }
+        if (action === 'show_rides') {
+          await runLiveRideStatusCheck(trimmed, thinkingId, cleanReply);
+          return;
+        }
 
-    scheduleAssistantReply((turnIdx) => buildIntentResponse(intent, turnIdx));
+        if (action === 'draft_ride' && data.ride_draft) {
+          applyStructuredRideDraft(cleanReply, data.ride_draft, thinkingId, trimmed);
+          return;
+        }
+
+        if (action === 'draft_report' && data.report_draft) {
+          const category: ReportCategory =
+            data.report_draft.category === 'suggestion' ? 'suggestion' : 'bug';
+          const title = (data.report_draft.title ?? '').trim() || buildAutoTitle(trimmed);
+          const description = (data.report_draft.description ?? '').trim() || trimmed;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === thinkingId
+                ? {
+                    id: thinkingId,
+                    role: 'assistant',
+                    text: cleanReply,
+                    reportCard: {
+                      category,
+                      title,
+                      description,
+                      state: 'editing',
+                    },
+                  }
+                : m
+            )
+          );
+          return;
+        }
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === thinkingId ? { id: thinkingId, role: 'assistant', text: cleanReply } : m
+          )
+        );
+      } catch {
+        executeLocalIntent(intent, trimmed, thinkingId);
+      } finally {
+        isSendingRef.current = false;
+        setThinking(false);
+      }
+    })();
   }
 
   if (!isOpen) return null;
@@ -1801,7 +2354,7 @@ export default function CabAssistantDrawer({
               </div>
               <p className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.08em] text-[#A7F3D0]/85 truncate">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5CE1B8] animate-pulse" aria-hidden="true" />
-                <span className="truncate">SYSTEMS NOMINAL • BPHC TRANSIT CONCIERGE</span>
+                <span className="truncate">SYSTEMS NOMINAL • BPHC TRANSIT</span>
               </p>
             </div>
           </div>
@@ -1872,10 +2425,10 @@ export default function CabAssistantDrawer({
             return (
               <div key={msg.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                 <div
-                  className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed ${
+                  className={`max-w-[92%] min-w-0 rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed break-words [overflow-wrap:anywhere] ${
                     isUser
                       ? 'bg-[#46604E] text-white shadow-2xs dark:bg-[#1E4434] dark:text-[#ECFDF5] dark:border dark:border-[#5CE1B8]/25'
-                      : 'border border-[rgba(71,95,78,0.14)] border-l-2 border-l-[#46604E] bg-[#F1F5F2] text-[#2D3430] dark:border-[#5CE1B8]/18 dark:border-l-[#5CE1B8]/70 dark:bg-[#16241E]/85 dark:text-[#E8EFEA]'
+                      : 'border border-emerald-900/10 bg-[#F1F5F2] text-[#2D3430] dark:border-[#5CE1B8]/20 dark:bg-[#16241E]/85 dark:text-[#E8EFEA]'
                   }`}
                 >
                   {msg.isThinking ? (
@@ -1908,10 +2461,10 @@ export default function CabAssistantDrawer({
                           <div className="flex items-start justify-between gap-2">
                             <p className="font-bold text-[#2D3430] dark:text-[#ECFDF5] leading-snug">
                               {item.kind === 'request_created'
-                                ? `${item.partnerName}${item.partnerYearLabel ? ` (${item.partnerYearLabel})` : ''} requested to join`
+                                ? `${formatPersonName(item.partnerName)}${item.partnerYearLabel ? ` (${item.partnerYearLabel})` : ''} requested to join`
                                 : item.kind === 'request_accepted'
-                                  ? `${item.partnerName} accepted your request`
-                                  : `Message from ${item.partnerName}`}
+                                  ? `${formatPersonName(item.partnerName)} accepted your request`
+                                  : `Message from ${formatPersonName(item.partnerName)}`}
                             </p>
                             <span className="shrink-0 text-[10px] text-[#5E6B63] dark:text-[#9BB0A3]">
                               {formatRelativeTime(item.createdAt)}
@@ -2009,7 +2562,7 @@ export default function CabAssistantDrawer({
                           className="rounded-xl border border-[#5CE1B8]/30 bg-[#F8F7F4] p-2.5 text-xs dark:bg-[#0E1915] space-y-1.5"
                         >
                           <p className="font-semibold text-[#2D3430] dark:text-[#ECFDF5]">
-                            Action needed: {req.partnerName} wants to join
+                            Action needed: {formatPersonName(req.partnerName)} wants to join
                           </p>
                           <p className="text-[11px] text-[#5E6B63] dark:text-[#9BB0A3]">{req.body}</p>
                           {!req.actionResult ? (
@@ -2034,7 +2587,7 @@ export default function CabAssistantDrawer({
                           className="rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] p-2.5 text-xs dark:border-[#5CE1B8]/20 dark:bg-[#0E1915] space-y-1.5"
                         >
                           <p className="font-semibold text-[#2D3430] dark:text-[#ECFDF5]">
-                            {chat.senderName}: &ldquo;{chat.message}&rdquo;
+                            {formatPersonName(chat.senderName)}: &ldquo;{chat.message}&rdquo;
                           </p>
                           <button
                             type="button"
@@ -2183,32 +2736,6 @@ export default function CabAssistantDrawer({
                     </div>
                   )}
 
-                  {msg.showQuickActions && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => startPostRideFlow('')}
-                        className="rounded-xl bg-[#0F241C] border border-[#5CE1B8]/35 px-2.5 py-1.5 text-[11px] font-semibold text-[#A7F3D0] cursor-pointer"
-                      >
-                        Deploy a Ride
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void runLiveSummaryOrCoach('summary')}
-                        className="rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2.5 py-1.5 text-[11px] font-semibold text-[#2D3430] dark:border-[#5CE1B8]/25 dark:bg-[#0E1915] dark:text-[#E8EFEA] cursor-pointer"
-                      >
-                        Summarize Brief
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void runLiveSummaryOrCoach('coach')}
-                        className="rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2.5 py-1.5 text-[11px] font-semibold text-[#2D3430] dark:border-[#5CE1B8]/25 dark:bg-[#0E1915] dark:text-[#E8EFEA] cursor-pointer"
-                      >
-                        Next Step Guide
-                      </button>
-                    </div>
-                  )}
-
                   {msg.statusLoading && (
                     <div className="mt-2 inline-flex items-center gap-2 text-xs text-[#5E6B63] dark:text-[#A7F3D0]">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -2300,7 +2827,7 @@ export default function CabAssistantDrawer({
                           className="rounded-xl border border-[#D97706]/25 bg-white/85 p-2 dark:border-[#F59E0B]/25 dark:bg-[#18150C]"
                         >
                           <p className="font-semibold text-[#2D3430] dark:text-[#FEF3C7]">
-                            {match.display_name} ({match.poster_year_label})
+                            {formatPersonName(match.display_name)} ({match.poster_year_label})
                           </p>
                           <p className="text-[11px] text-[#5E6B63] dark:text-[#E5D3A8]">
                             {formatIstDateTime(match.departure_time)} • {match.seats_available} seat(s)
@@ -2340,6 +2867,25 @@ export default function CabAssistantDrawer({
                           </button>
                         </div>
                       )}
+                    </div>
+                  )}
+
+                  {msg.limitNotices && msg.limitNotices.length > 0 && (
+                    <div
+                      role="note"
+                      className="mt-2.5 rounded-xl border border-amber-400/65 bg-amber-50/95 px-3 py-2 text-xs text-amber-950 shadow-2xs dark:border-amber-400/35 dark:bg-amber-950/45 dark:text-amber-100"
+                    >
+                      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>Limits &amp; Rules Applied</span>
+                      </p>
+                      <ul className="mt-1 space-y-1 text-[11px] leading-snug">
+                        {msg.limitNotices.map((notice) => (
+                          <li key={notice} className="font-semibold">
+                            • {notice}
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   )}
 
@@ -2679,33 +3225,35 @@ export default function CabAssistantDrawer({
         </div>
 
         {/* Input Box */}
-        <form
-          onSubmit={handleSendMessage}
-          className="flex items-center gap-2 border-t border-[rgba(71,95,78,0.14)] bg-[#F1F5F2] px-3 py-2.5 dark:border-[#5CE1B8]/18 dark:bg-[#0E1915]"
-        >
-          <input
-            ref={inputRef}
-            type="text"
-            value={inputText}
-            maxLength={300}
-            onChange={(e) => setInputText(e.target.value)}
-            placeholder={
-              wizardField
-                ? `Enter ${wizardField === 'coTravelers' ? 'co-travelers (1–8)' : wizardField} or type cancel...`
-                : 'Ask J.A.R.V.I.S. to summarize, guide, deploy, or check...'
-            }
-            aria-label="Message J.A.R.V.I.S."
-            className="min-w-0 flex-1 rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-3 py-2 text-xs sm:text-sm text-[#2D3430] placeholder:text-[#5E6B63]/70 focus:border-[#46604E] focus:outline-none dark:border-[#5CE1B8]/25 dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195] dark:focus:border-[#5CE1B8]"
-          />
-          <button
-            type="submit"
-            disabled={!inputText.trim() || thinking}
-            aria-label="Transmit message"
-            className="h-9.5 w-9.5 shrink-0 inline-flex items-center justify-center rounded-xl bg-[#0F241C] border border-[#5CE1B8]/40 text-[#A7F3D0] shadow-xs transition hover:border-[#5CE1B8]/75 hover:bg-[#16362A] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <Send className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </form>
+        <div className="border-t border-[rgba(71,95,78,0.14)] bg-[#F1F5F2] px-3 pt-2.5 pb-2 dark:border-[#5CE1B8]/18 dark:bg-[#0E1915]">
+          <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+            <input
+              ref={inputRef}
+              type="text"
+              value={inputText}
+              maxLength={300}
+              onChange={(e) => setInputText(e.target.value)}
+              placeholder={
+                wizardField
+                  ? `Enter ${wizardField === 'coTravelers' ? 'co-travelers (1–8)' : wizardField} or cancel...`
+                  : 'Ask J.A.R.V.I.S. anything...'
+              }
+              aria-label="Message J.A.R.V.I.S."
+              className="min-w-0 flex-1 rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-3 py-2 text-xs sm:text-sm text-[#2D3430] placeholder:text-[#5E6B63]/70 focus:border-[#46604E] focus:outline-none dark:border-[#5CE1B8]/25 dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195] dark:focus:border-[#5CE1B8]"
+            />
+            <button
+              type="submit"
+              disabled={!inputText.trim() || thinking}
+              aria-label="Transmit message"
+              className="h-9.5 w-9.5 shrink-0 inline-flex items-center justify-center rounded-xl bg-[#0F241C] border border-[#5CE1B8]/40 text-[#A7F3D0] shadow-xs transition hover:border-[#5CE1B8]/75 hover:bg-[#16362A] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+          <p className="mt-1.5 text-center text-[10px] text-[#5E6B63]/85 dark:text-[#8EA195]/85">
+            Avoid typing phone numbers or personal emails in chat.
+          </p>
+        </div>
       </section>
     </>
   );

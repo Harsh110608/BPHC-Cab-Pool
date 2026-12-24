@@ -355,7 +355,7 @@ export function FindRidesView({
 
   async function handleSendRequest(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!requestTargetRide) return;
+    if (!requestTargetRide || sendingRequest) return;
 
     setSendingRequest(true);
     setRequestError(null);
@@ -428,7 +428,7 @@ export function FindRidesView({
 
   async function handleSubmitReport(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!reportTargetRide) return;
+    if (!reportTargetRide || submittingReport) return;
 
     setSubmittingReport(true);
     setReportError(null);
