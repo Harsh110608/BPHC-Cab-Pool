@@ -1,0 +1,687 @@
+import {
+  PRESET_LOCATIONS,
+  type GenderPref,
+  type ProfileGender,
+} from '../lib/constants';
+import {
+  addDaysToYmd,
+  getMaxIstDateString,
+  getTodayIstDateString,
+  getTomorrowIstDateString,
+} from '../lib/time';
+
+export interface ParsedRideFields {
+  origin?: string;
+  originAutoSuggested?: boolean;
+  destination?: string;
+  date?: string; // YYYY-MM-DD
+  dateError?: string;
+  time?: string; // HH:mm
+  flexibilityMins?: number;
+  coTravelers?: number;
+  coTravelersNote?: string;
+  genderPref?: GenderPref;
+  genderNote?: string;
+  notes?: string;
+}
+
+const LOCATION_ALIASES: Array<{ aliases: string[]; value: string }> = [
+  {
+    aliases: ['bphc campus main gate', 'bphc main gate', 'main gate', 'bphc', 'campus gate', 'campus', 'bits campus', 'bits hyderabad', 'bits'],
+    value: 'BPHC Campus (Main Gate)',
+  },
+  {
+    aliases: ['rgia airport', 'shamshabad airport', 'hyderabad airport', 'hyd airport', 'rgia', 'airport', 'rajiv gandhi'],
+    value: 'RGIA Airport (Shamshabad)',
+  },
+  {
+    aliases: ['secunderabad railway station', 'secunderabad station', 'secunderabad', 'secunderbad', 'secbad', 'sc station'],
+    value: 'Secunderabad Railway Station (SC)',
+  },
+  {
+    aliases: ['kacheguda railway station', 'kacheguda', 'kachiguda', 'kcg'],
+    value: 'Kacheguda Railway Station (KCG)',
+  },
+  {
+    aliases: ['nampally', 'hyderabad deccan', 'deccan station', 'hyb'],
+    value: 'Nampally / Hyderabad Deccan (HYB)',
+  },
+  {
+    aliases: ['cherlapally', 'charlapalli', 'chz'],
+    value: 'Cherlapally Railway Station (CHZ)',
+  },
+  {
+    aliases: ['lingampally', 'lpi'],
+    value: 'Lingampally Railway Station (LPI)',
+  },
+  {
+    aliases: ['begumpet railway station', 'begumpet station', 'bmt'],
+    value: 'Begumpet Railway Station (BMT)',
+  },
+  {
+    aliases: ['malkajgiri', 'mjf'],
+    value: 'Malkajgiri Railway Station (MJF)',
+  },
+  {
+    aliases: ['bolarum', 'bmo'],
+    value: 'Bolarum Railway Station (BMO)',
+  },
+  {
+    aliases: ['hitech city railway', 'hi-tech city railway', 'htcy'],
+    value: 'Hi-Tech City Railway Station (HTCY)',
+  },
+  {
+    aliases: ['hafeezpet', 'hfz'],
+    value: 'Hafeezpet Railway Station (HFZ)',
+  },
+  {
+    aliases: ['falaknuma', 'fm'],
+    value: 'Falaknuma Railway Station (FM)',
+  },
+  {
+    aliases: ['ghatkesar', 'gt'],
+    value: 'Ghatkesar Railway Station (GT)',
+  },
+  {
+    aliases: ['medchal', 'med'],
+    value: 'Medchal Railway Station (MED)',
+  },
+  {
+    aliases: ['umdanagar', 'ur'],
+    value: 'Umdanagar Railway Station (UR)',
+  },
+  {
+    aliases: ['james street', 'jet'],
+    value: 'James Street Railway Station (JET)',
+  },
+  {
+    aliases: ['sanjeevaiah park', 'sjvp'],
+    value: 'Sanjeevaiah Park Station (SJVP)',
+  },
+  {
+    aliases: ['khairatabad', 'kqd'],
+    value: 'Khairatabad Railway Station (KQD)',
+  },
+  {
+    aliases: ['lakdikapul', 'lkpl'],
+    value: 'Lakdikapul Railway Station (LKPL)',
+  },
+  {
+    aliases: ['sarath city', 'amb mall'],
+    value: 'Sarath City Capital Mall (Kondapur)',
+  },
+  {
+    aliases: ['inorbit'],
+    value: 'Inorbit Mall (Madhapur)',
+  },
+  {
+    aliases: ['nexus hyderabad', 'nexus mall', 'forum sujana'],
+    value: 'Nexus Hyderabad Mall (Kukatpally)',
+  },
+  {
+    aliases: ['gvk one', 'gvk'],
+    value: 'GVK One Mall (Banjara Hills)',
+  },
+  {
+    aliases: ['city center mall'],
+    value: 'City Center Mall (Banjara Hills)',
+  },
+  {
+    aliases: ['next galleria panjagutta', 'panjagutta galleria'],
+    value: 'Next Galleria Mall (Panjagutta)',
+  },
+  {
+    aliases: ['central mall panjagutta'],
+    value: 'Central Mall (Panjagutta)',
+  },
+  {
+    aliases: ['lulu mall', 'lulu'],
+    value: 'Lulu Mall (Kukatpally)',
+  },
+  {
+    aliases: ['dsl virtue'],
+    value: 'DSL Virtue Mall (Uppal)',
+  },
+  {
+    aliases: ['ashoka one'],
+    value: 'Ashoka One Mall (Secunderabad)',
+  },
+  {
+    aliases: ['gsm mall'],
+    value: 'GSM Mall (Miyapur)',
+  },
+  {
+    aliases: ['aparna neo'],
+    value: 'Aparna Neo Mall (Nallagandla)',
+  },
+  {
+    aliases: ['mantra mall'],
+    value: 'Mantra Mall (Attapur)',
+  },
+  {
+    aliases: ['asian m cube'],
+    value: 'Asian M Cube Mall (Attapur)',
+  },
+  {
+    aliases: ['prasads', 'imax'],
+    value: 'Prasads Multiplex (Necklace Road)',
+  },
+  {
+    aliases: ['alcazar'],
+    value: 'Alcazar Mall (Jubilee Hills)',
+  },
+  {
+    aliases: ['hyderabad next galleria', 'hitech galleria'],
+    value: 'Hyderabad Next Galleria (Hitech City)',
+  },
+  {
+    aliases: ['jbs bus stand', 'jbs', 'jubilee bus stand'],
+    value: 'JBS Bus Stand',
+  },
+  {
+    aliases: ['mgbs bus stand', 'mgbs', 'imlibun', 'mahatma gandhi bus'],
+    value: 'MGBS Bus Stand',
+  },
+  {
+    aliases: ['paradise metro', 'paradise'],
+    value: 'Paradise Metro / Junction',
+  },
+  {
+    aliases: ['ameerpet'],
+    value: 'Ameerpet Metro Interchange',
+  },
+  {
+    aliases: ['miyapur'],
+    value: 'Miyapur Metro Station',
+  },
+  {
+    aliases: ['uppal'],
+    value: 'Uppal X Roads / Metro',
+  },
+  {
+    aliases: ['lb nagar', 'lbnagar'],
+    value: 'LB Nagar Metro / Ring Road',
+  },
+  {
+    aliases: ['raidurg', 'mindspace'],
+    value: 'Raidurg / Mindspace Metro',
+  },
+  {
+    aliases: ['hussain sagar', 'tank bund'],
+    value: 'Hussain Sagar Lake / Tank Bund',
+  },
+  {
+    aliases: ['charminar', 'old city'],
+    value: 'Charminar / Old City',
+  },
+  {
+    aliases: ['golconda'],
+    value: 'Golconda Fort',
+  },
+  {
+    aliases: ['hitec city', 'hitech city', 'cyber towers'],
+    value: 'HITEC City / Cyber Towers',
+  },
+  {
+    aliases: ['gachibowli', 'financial district'],
+    value: 'Gachibowli / Financial District',
+  },
+  {
+    aliases: ['kukatpally', 'kphb'],
+    value: 'Kukatpally (KPHB)',
+  },
+  {
+    aliases: ['banjara hills'],
+    value: 'Banjara Hills',
+  },
+  {
+    aliases: ['jubilee hills'],
+    value: 'Jubilee Hills',
+  },
+  {
+    aliases: ['madhapur', 'durgam cheruvu'],
+    value: 'Madhapur / Durgam Cheruvu',
+  },
+  {
+    aliases: ['begumpet'],
+    value: 'Begumpet',
+  },
+  {
+    aliases: ['ecil', 'as rao nagar'],
+    value: 'ECIL / AS Rao Nagar',
+  },
+  {
+    aliases: ['sainikpuri'],
+    value: 'Sainikpuri',
+  },
+  {
+    aliases: ['alwal'],
+    value: 'Alwal',
+  },
+  {
+    aliases: ['shamirpet'],
+    value: 'Shamirpet',
+  },
+];
+
+const MONTH_MAP: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+const WEEKDAY_MAP: Record<string, number> = {
+  sun: 0,
+  sunday: 0,
+  mon: 1,
+  monday: 1,
+  tue: 2,
+  tues: 2,
+  tuesday: 2,
+  wed: 3,
+  wednesday: 3,
+  thu: 4,
+  thur: 4,
+  thurs: 4,
+  thursday: 4,
+  fri: 5,
+  friday: 5,
+  sat: 6,
+  saturday: 6,
+};
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const MAX_PARSER_INPUT_CHARS = 400;
+
+function extractRoutePairLinear(safeText: string): { left?: string; right?: string } {
+  const separators = [' -> ', ' to ', ' se '];
+  const lower = safeText.toLowerCase();
+
+  for (const sep of separators) {
+    let searchFrom = 0;
+    while (searchFrom < lower.length) {
+      const idx = lower.indexOf(sep, searchFrom);
+      if (idx === -1) break;
+
+      const rawLeft = safeText.slice(Math.max(0, idx - 80), idx).trim();
+      const leftClean = rawLeft.replace(/^(?:.*\bfrom\s+)/i, '').trim();
+
+      const rawRight = safeText.slice(idx + sep.length, idx + sep.length + 80).trim();
+      const rightStopMatch = /\s+(?:on|at|for|tomorrow|today|tmrw|kal|with|ke\s+liye)\b/i.exec(rawRight);
+      const rightClean = (rightStopMatch ? rawRight.slice(0, rightStopMatch.index) : rawRight).trim();
+
+      const leftLoc = leftClean ? matchSingleLocation(leftClean) : undefined;
+      const rightLoc = rightClean ? matchSingleLocation(rightClean) : undefined;
+
+      if (rightLoc && (!leftLoc || leftLoc !== rightLoc)) {
+        return { left: leftLoc, right: rightLoc };
+      }
+
+      searchFrom = idx + sep.length;
+    }
+  }
+
+  return {};
+}
+
+export function matchSingleLocation(fragment: string): string | undefined {
+  const lower = fragment.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase().trim();
+  if (!lower) return undefined;
+
+  // Check exact preset match first
+  for (const preset of PRESET_LOCATIONS) {
+    if (lower === preset.toLowerCase()) return preset;
+  }
+
+  for (const entry of LOCATION_ALIASES) {
+    for (const alias of entry.aliases) {
+      const re = new RegExp(`\\b${escapeRegExp(alias)}\\b`, 'i');
+      if (re.test(lower)) {
+        return entry.value;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+function findAllLocationsInOrder(text: string): string[] {
+  const lower = text.toLowerCase();
+  const hits: Array<{ index: number; end: number; value: string }> = [];
+
+  for (const entry of LOCATION_ALIASES) {
+    for (const alias of entry.aliases) {
+      const re = new RegExp(`\\b${escapeRegExp(alias)}\\b`, 'gi');
+      const m = re.exec(lower);
+      if (m) {
+        hits.push({ index: m.index, end: m.index + m[0].length, value: entry.value });
+        break;
+      }
+    }
+  }
+
+  hits.sort((a, b) => a.index - b.index || b.end - a.end);
+
+  const unique: string[] = [];
+  let lastEnd = -1;
+  for (const hit of hits) {
+    if (hit.index < lastEnd) continue;
+    if (!unique.includes(hit.value)) {
+      unique.push(hit.value);
+      lastEnd = hit.end;
+    }
+  }
+  return unique;
+}
+
+function toYmd(year: number, month: number, day: number): string | null {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() + 1 !== month ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function parseIstDateFromText(text: string): { date?: string; error?: string } {
+  const lower = text.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase();
+  const today = getTodayIstDateString();
+  const tomorrow = getTomorrowIstDateString();
+  const maxDate = getMaxIstDateString(3);
+  const [todayY, todayM, todayD] = today.split('-').map(Number);
+
+  const validateRange = (ymd: string | null): { date?: string; error?: string } => {
+    if (!ymd) return { error: 'That calendar date does not look valid.' };
+    if (ymd < today) {
+      return { error: 'That date has already passed—please pick today or an upcoming date.' };
+    }
+    if (ymd > maxDate) {
+      return { error: 'Rides can only be scheduled up to 3 months in advance.' };
+    }
+    return { date: ymd };
+  };
+
+  if (/\b(today|aaj)\b/i.test(lower)) return { date: today };
+  if (/\b(tomorrow|tmrw|kal)\b/i.test(lower)) return { date: tomorrow };
+  if (/\bday after tomorrow\b/i.test(lower)) {
+    return validateRange(addDaysToYmd(today, 2));
+  }
+
+  // DD/MM/YYYY or DD/MM or DD-MM-YYYY
+  const dmyMatch = /\b(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{2,4}))?\b/.exec(lower);
+  if (dmyMatch) {
+    const day = Number(dmyMatch[1]);
+    const month = Number(dmyMatch[2]);
+    let year = dmyMatch[3] ? Number(dmyMatch[3]) : todayY;
+    if (year < 100) year += 2000;
+    let candidate = toYmd(year, month, day);
+    if (!dmyMatch[3] && candidate && candidate < today) {
+      // If e.g. "03/01" in late December, roll forward to next year cleanly
+      candidate = toYmd(todayY + 1, month, day);
+    }
+    return validateRange(candidate);
+  }
+
+  // "3 Jan", "3rd Jan 2027"
+  const dmTextMatch = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\s+(\d{4}))?\b/i.exec(
+    lower
+  );
+  if (dmTextMatch) {
+    const day = Number(dmTextMatch[1]);
+    const month = MONTH_MAP[dmTextMatch[2].toLowerCase()];
+    let year = dmTextMatch[3] ? Number(dmTextMatch[3]) : todayY;
+    let candidate = toYmd(year, month, day);
+    if (!dmTextMatch[3] && candidate && candidate < today) {
+      candidate = toYmd(todayY + 1, month, day);
+    }
+    return validateRange(candidate);
+  }
+
+  // "Jan 3", "Jan 3rd 2027"
+  const mdTextMatch = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?\b/i.exec(
+    lower
+  );
+  if (mdTextMatch) {
+    const month = MONTH_MAP[mdTextMatch[1].toLowerCase()];
+    const day = Number(mdTextMatch[2]);
+    let year = mdTextMatch[3] ? Number(mdTextMatch[3]) : todayY;
+    let candidate = toYmd(year, month, day);
+    if (!mdTextMatch[3] && candidate && candidate < today) {
+      candidate = toYmd(todayY + 1, month, day);
+    }
+    return validateRange(candidate);
+  }
+
+  // Weekday names ("monday", "fri", "next wednesday")
+  const weekdayMatch = /\b(?:next\s+|this\s+)?(sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?)\b/i.exec(
+    lower
+  );
+  if (weekdayMatch) {
+    const targetDow = WEEKDAY_MAP[weekdayMatch[1].toLowerCase()];
+    const todayDow = new Date(Date.UTC(todayY, todayM - 1, todayD)).getUTCDay();
+    let delta = (targetDow - todayDow + 7) % 7;
+    if (delta === 0) delta = 7;
+    return validateRange(addDaysToYmd(today, delta));
+  }
+
+  return {};
+}
+
+export function parseTimeFromText(text: string): string | undefined {
+  const lower = text.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase();
+
+  // Ignore flexibility/duration spans like "2 hours", "30 min"
+  const stripped = lower
+    .replace(/\b\d+(?:\.\d+)?\s*(?:mins?|minutes?|hrs?|hours?)\b/gi, ' ')
+    .replace(/\b\d+\s*(?:people|persons?|seats?|co-?travelers?|log)\b/gi, ' ');
+
+  // 1. Explicit 12-hour with AM/PM: "5pm", "5:30 pm", "6.15am"
+  const amPmMatch = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b/i.exec(stripped);
+  if (amPmMatch) {
+    const hRaw = Number(amPmMatch[1]);
+    const mins = amPmMatch[2] ? Number(amPmMatch[2]) : 0;
+    const isPm = amPmMatch[3].toLowerCase().startsWith('p');
+    if (hRaw >= 1 && hRaw <= 12 && mins >= 0 && mins <= 59) {
+      let h24 = hRaw % 12;
+      if (isPm) h24 += 12;
+      return `${String(h24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    }
+  }
+
+  // 2. Context words ("morning 7", "subah 7:30", "evening 6", "night 10")
+  const ctxBefore = /\b(morning|subah|afternoon|evening|shaam|night|raat)\s+(?:at\s+)?(\d{1,2})(?:[:.](\d{2}))?\b/i.exec(
+    stripped
+  );
+  if (ctxBefore) {
+    const kw = ctxBefore[1].toLowerCase();
+    const hRaw = Number(ctxBefore[2]);
+    const mins = ctxBefore[3] ? Number(ctxBefore[3]) : 0;
+    if (hRaw >= 1 && hRaw <= 12 && mins >= 0 && mins <= 59) {
+      const isPm = !['morning', 'subah'].includes(kw);
+      let h24 = hRaw % 12;
+      if (isPm && hRaw !== 12) h24 += 12;
+      if (kw === 'night' && hRaw === 12) h24 = 0;
+      return `${String(h24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+    }
+  }
+
+  // 3. Explicit 24-hour "17:30" or "06:45"
+  const hhMmMatch = /\b([01]?\d|2[0-3]):([0-5]\d)\b/.exec(stripped);
+  if (hhMmMatch) {
+    return `${String(Number(hhMmMatch[1])).padStart(2, '0')}:${hhMmMatch[2]}`;
+  }
+
+  // 4. "at 6" / "at 10" when user only answers a single time step
+  const atHourMatch = /\bat\s+(\d{1,2})\b/i.exec(stripped);
+  if (atHourMatch) {
+    const hRaw = Number(atHourMatch[1]);
+    if (hRaw >= 1 && hRaw <= 12) {
+      // Heuristic: 1..6 default PM unless context says morning; 7..11 morning; 12 noon
+      const h24 = hRaw >= 1 && hRaw <= 5 ? hRaw + 12 : hRaw;
+      return `${String(h24).padStart(2, '0')}:00`;
+    }
+  }
+
+  return undefined;
+}
+
+export function parseCoTravelersFromText(text: string): { count?: number; note?: string } {
+  const lower = text.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase();
+  const explicit =
+    /\b(\d+)\s*(?:people|persons?|pax|seats?|co-?travelers?|cotravelers?|friends?|log)\b/i.exec(
+      lower
+    ) ?? /\b(?:for|with|sharing\s+with)\s+(\d+)\b/i.exec(lower);
+
+  if (explicit) {
+    const val = Number(explicit[1]);
+    if (val >= 1 && val <= 8) return { count: val };
+    if (val > 8) return { count: 8, note: 'Capped co-travelers at our maximum of 8.' };
+  }
+
+  // Standalone single number when answering the co-travelers prompt directly
+  const trimmedNum = /^\s*(\d+)\s*$/.exec(lower);
+  if (trimmedNum) {
+    const val = Number(trimmedNum[1]);
+    if (val >= 1 && val <= 8) return { count: val };
+    if (val > 8) return { count: 8, note: 'Capped co-travelers at our maximum of 8.' };
+  }
+
+  return {};
+}
+
+export function parseFlexibilityFromText(text: string): number | undefined {
+  const lower = text.slice(0, MAX_PARSER_INPUT_CHARS).toLowerCase();
+  const hrMatch = /\b(\d+(?:\.\d+)?)\s*(?:hrs?|hours?)\b/i.exec(lower);
+  if (hrMatch) {
+    const mins = Math.round(Number(hrMatch[1]) * 60);
+    if (!Number.isNaN(mins) && mins > 0) {
+      return Math.min(360, Math.max(15, mins));
+    }
+  }
+
+  const minMatch = /\b(\d+)\s*(?:mins?|minutes?)\b/i.exec(lower);
+  if (minMatch) {
+    const mins = Number(minMatch[1]);
+    if (!Number.isNaN(mins) && mins > 0) {
+      return Math.min(360, Math.max(15, mins));
+    }
+  }
+
+  return undefined;
+}
+
+export function parseRideUtterance(
+  text: string,
+  userGender: ProfileGender
+): ParsedRideFields {
+  const result: ParsedRideFields = {};
+  const safeText = typeof text === 'string' ? text.slice(0, MAX_PARSER_INPUT_CHARS) : '';
+  const lower = safeText.toLowerCase();
+
+  // Linear route extraction ("from X to Y", "X se Y", or "X -> Y") with zero ReDoS risk
+  const linearPair = extractRoutePairLinear(safeText);
+
+  let origin: string | undefined;
+  let destination: string | undefined;
+
+  if (linearPair.left && linearPair.right && linearPair.left !== linearPair.right) {
+    origin = linearPair.left;
+    destination = linearPair.right;
+  } else if (!linearPair.left && linearPair.right) {
+    destination = linearPair.right;
+  }
+
+  if (!origin && !destination) {
+    const hits = findAllLocationsInOrder(safeText);
+    if (hits.length >= 2) {
+      origin = hits[0];
+      destination = hits[1];
+    } else if (hits.length === 1) {
+      const only = hits[0];
+      const hasFromBefore = new RegExp(`\\bfrom\\s+[^,.]*${escapeRegExp(only.split(' ')[0])}`, 'i').test(lower);
+      if (hasFromBefore || only === 'BPHC Campus (Main Gate)') {
+        origin = only;
+      } else {
+        destination = only;
+      }
+    }
+  }
+
+  // If only destination was provided and it's off-campus, suggest BPHC Main Gate as origin
+  if (!origin && destination && destination !== 'BPHC Campus (Main Gate)') {
+    origin = 'BPHC Campus (Main Gate)';
+    result.originAutoSuggested = true;
+  }
+
+  if (origin) result.origin = origin;
+  if (destination && destination !== origin) result.destination = destination;
+
+  const dateParsed = parseIstDateFromText(safeText);
+  if (dateParsed.date) result.date = dateParsed.date;
+  if (dateParsed.error) result.dateError = dateParsed.error;
+
+  const parsedTime = parseTimeFromText(safeText);
+  if (parsedTime) result.time = parsedTime;
+
+  const parsedFlex = parseFlexibilityFromText(safeText);
+  if (parsedFlex) result.flexibilityMins = parsedFlex;
+
+  const parsedSeats = parseCoTravelersFromText(safeText);
+  if (parsedSeats.count) result.coTravelers = parsedSeats.count;
+  if (parsedSeats.note) result.coTravelersNote = parsedSeats.note;
+
+  if (/\b(female\s*only|girls?\s*only|ladies\s*only)\b/i.test(lower)) {
+    if (userGender === 'female') {
+      result.genderPref = 'Female Only';
+    } else {
+      result.genderNote = 'Female Only rides are restricted to Female profiles—kept as Any.';
+    }
+  } else if (/\b(male\s*only|boys?\s*only|guys?\s*only)\b/i.test(lower)) {
+    if (userGender === 'male') {
+      result.genderPref = 'Male Only';
+    } else {
+      result.genderNote = 'Male Only rides are restricted to Male profiles—kept as Any.';
+    }
+  }
+
+  const noteParts: string[] = [];
+  if (/\b(equal\s*split|fare\s*split|split\s*equally)\b/i.test(lower)) {
+    noteParts.push('Equal fare split');
+  }
+  if (/\b(same\s*year|batchmates?)\b/i.test(lower)) {
+    noteParts.push('Same year preferred');
+  }
+  if (noteParts.length > 0) {
+    result.notes = noteParts.join(' • ').slice(0, 200);
+  }
+
+  return result;
+}

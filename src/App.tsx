@@ -5,6 +5,7 @@ import { AuthGate } from './components/AuthGate';
 import { BotanicalMarginSprigs } from './components/BotanicalDecor';
 import { BugInboxModal } from './components/BugInboxModal';
 import { BugReportModal } from './components/BugReportModal';
+import { CabAssistantLauncher } from './components/CabAssistantLauncher';
 import { ChatModal, type ActiveChatTarget } from './components/ChatModal';
 import { FindRidesView } from './components/FindRidesView';
 import { Footer } from './components/Footer';
@@ -375,7 +376,10 @@ function AppShell() {
 
   return (
     <PushAlertsProvider userId={profile.user_id} onStatusToast={showToast}>
-      <NotificationsProvider userId={profile.user_id}>
+      <NotificationsProvider
+        userId={profile.user_id}
+        activeChatRequestId={activeChat?.requestId ?? null}
+      >
         <div className="relative min-h-dvh flex flex-col pb-24 md:pb-8 overflow-x-hidden">
           <BotanicalMarginSprigs />
 
@@ -402,7 +406,7 @@ function AppShell() {
             role="region"
             aria-label="Notifications"
             aria-live="polite"
-            className="fixed bottom-20 md:bottom-6 right-4 z-30 max-w-sm"
+            className="fixed bottom-36 md:bottom-22 right-4 z-30 max-w-sm"
           >
             {toastMessage &&
               !activeChat &&
@@ -445,6 +449,7 @@ function AppShell() {
               <PostRideView
                 profile={profile}
                 onRideCreated={(msg) => {
+                  clearFilters();
                   setFeedRefreshKey((k) => k + 1);
                   showToast(msg);
                 }}
@@ -485,6 +490,35 @@ function AppShell() {
           <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
           <PrivacyModal isOpen={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+
+          <CabAssistantLauncher
+            userId={profile.user_id}
+            firstName={profile.display_name.trim().split(/\s+/)[0] || 'there'}
+            displayName={profile.display_name}
+            userGender={profile.gender === 'female' ? 'female' : 'male'}
+            currentScreen={
+              activeTab === 'find'
+                ? 'Find a Ride'
+                : activeTab === 'post'
+                  ? 'Post a Ride'
+                  : 'My Rides & Inbox'
+            }
+            onNavigateToMyRides={() => setActiveTab('my-rides')}
+            onNavigateToFindRides={() => setActiveTab('find')}
+            onOpenChat={setActiveChat}
+            onRequestsUpdated={() => void refreshInboxCount(profile.user_id)}
+            onRideDeployed={(msg) => {
+              clearFilters();
+              setFeedRefreshKey((k) => k + 1);
+              showToast(msg);
+            }}
+            onReportSubmitted={(msg) => {
+              showToast(msg);
+              if (isBugAdmin) {
+                void refreshAdminBugState();
+              }
+            }}
+          />
 
           <BugReportModal
             isOpen={bugReportOpen}

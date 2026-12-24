@@ -13,13 +13,16 @@ interface BotanicalTimePickerProps {
   onChange: (nextTime24: string) => void;
 }
 
+const DIAL_SIZE = 224;
+const DIAL_CENTER = DIAL_SIZE / 2;
+const DIAL_RADIUS = 84;
 const HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
-const MINUTE_PRESETS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] as const;
+const MINUTE_MARKS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55] as const;
 
 function parse24hTo12h(time24: string): { hour12: number; minute: number; period: 'AM' | 'PM' } {
   const match = /^(\d{1,2}):(\d{2})$/.exec(time24.trim());
   if (!match) {
-    return { hour12: 9, minute: 0, period: 'AM' };
+    return { hour12: 12, minute: 0, period: 'AM' };
   }
   const h24 = Math.min(23, Math.max(0, Number(match[1])));
   const m = Math.min(59, Math.max(0, Number(match[2])));
@@ -34,6 +37,14 @@ function to24hString(hour12: number, minute: number, period: 'AM' | 'PM'): strin
   return `${String(h24).padStart(2, '0')}:${String(Math.min(59, Math.max(0, minute))).padStart(2, '0')}`;
 }
 
+function getClockwiseAngleDeg(rect: DOMRect, clientX: number, clientY: number): number {
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  let deg = (Math.atan2(clientX - cx, -(clientY - cy)) * 180) / Math.PI;
+  if (deg < 0) deg += 360;
+  return deg;
+}
+
 export function BotanicalTimePicker({
   id,
   label,
@@ -45,12 +56,17 @@ export function BotanicalTimePicker({
   onChange,
 }: BotanicalTimePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [dialMode, setDialMode] = useState<'hour' | 'minute'>('hour');
+  const [isDragging, setIsDragging] = useState(false);
+
   const initial = parse24hTo12h(value);
   const [draftHour, setDraftHour] = useState(initial.hour12);
   const [draftMinute, setDraftMinute] = useState(initial.minute);
   const [draftPeriod, setDraftPeriod] = useState<'AM' | 'PM'>(initial.period);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const dialRef = useRef<HTMLDivElement>(null);
+  const activePointerIdRef = useRef<number | null>(null);
   const panelId = useId();
 
   function openPopover() {
@@ -58,6 +74,8 @@ export function BotanicalTimePicker({
     setDraftHour(parsed.hour12);
     setDraftMinute(parsed.minute);
     setDraftPeriod(parsed.period);
+    setDialMode('hour');
+    setIsDragging(false);
     setIsOpen(true);
   }
 
@@ -84,15 +102,71 @@ export function BotanicalTimePicker({
     };
   }, [isOpen]);
 
-  function applyDraft(nextH: number, nextM: number, nextP: 'AM' | 'PM') {
+  function commitDraft(nextH: number, nextM: number, nextP: 'AM' | 'PM') {
     setDraftHour(nextH);
     setDraftMinute(nextM);
     setDraftPeriod(nextP);
     onChange(to24hString(nextH, nextM, nextP));
   }
 
+  function updateDialFromPointer(clientX: number, clientY: number) {
+    const dial = dialRef.current;
+    if (!dial) return;
+    const deg = getClockwiseAngleDeg(dial.getBoundingClientRect(), clientX, clientY);
+
+    if (dialMode === 'hour') {
+      const snapped = Math.round(deg / 30) % 12;
+      const nextHour = snapped === 0 ? 12 : snapped;
+      commitDraft(nextHour, draftMinute, draftPeriod);
+    } else {
+      const nextMinute = Math.round(deg / 6) % 60;
+      commitDraft(draftHour, nextMinute, draftPeriod);
+    }
+  }
+
+  function handleDialPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    activePointerIdRef.current = e.pointerId;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setIsDragging(true);
+    updateDialFromPointer(e.clientX, e.clientY);
+  }
+
+  function handleDialPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!isDragging || activePointerIdRef.current !== e.pointerId) return;
+    updateDialFromPointer(e.clientX, e.clientY);
+  }
+
+  function handleDialPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    if (activePointerIdRef.current !== e.pointerId) return;
+    activePointerIdRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setIsDragging(false);
+    updateDialFromPointer(e.clientX, e.clientY);
+    if (dialMode === 'hour') {
+      setDialMode('minute');
+    }
+  }
+
+  function handleDialPointerCancel(e: React.PointerEvent<HTMLDivElement>) {
+    if (activePointerIdRef.current !== e.pointerId) return;
+    activePointerIdRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setIsDragging(false);
+  }
+
   const hasValue = Boolean(value);
   const displayValue = hasValue ? format24hTo12h(value) : '--:-- AM/PM';
+
+  const activeAngleDeg = dialMode === 'hour' ? (draftHour % 12) * 30 : draftMinute * 6;
+  const activeRad = (activeAngleDeg * Math.PI) / 180;
+  const handEndX = DIAL_CENTER + DIAL_RADIUS * Math.sin(activeRad);
+  const handEndY = DIAL_CENTER - DIAL_RADIUS * Math.cos(activeRad);
+  const isExactNonFiveMinute = dialMode === 'minute' && draftMinute % 5 !== 0;
 
   return (
     <div ref={containerRef} className={`relative w-full max-w-full min-w-0 ${isOpen ? 'z-40' : 'z-10'}`}>
@@ -166,17 +240,135 @@ export function BotanicalTimePicker({
           <div
             id={panelId}
             role="dialog"
-            aria-label="Choose time (12-hour)"
-            className={`fixed inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-w-[330px] sm:max-w-none sm:w-[310px] sm:mx-0 sm:absolute sm:inset-x-auto sm:top-full sm:translate-y-0 sm:mt-1.5 ${
+            aria-label="Choose time (12-hour analog clock)"
+            className={`fixed inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-w-[300px] sm:max-w-none sm:w-[292px] sm:mx-0 sm:absolute sm:inset-x-auto sm:top-full sm:translate-y-0 sm:mt-1.5 ${
               align === 'right' ? 'sm:right-0' : 'sm:left-0'
-            } z-50 rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-3.5 shadow-[0_18px_40px_-12px_rgba(45,52,48,0.24)] dark:border-[rgba(169,201,179,0.22)] dark:bg-[#181D20] dark:shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)] transition-all duration-200 ease-out`}
+            } z-50 rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-4 shadow-[0_18px_40px_-12px_rgba(45,52,48,0.24)] dark:border-[rgba(169,201,179,0.22)] dark:bg-[#181D20] dark:shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)] transition-all duration-200 ease-out`}
           >
-            {/* Preview + AM/PM Segmented Toggle */}
-            <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.12)]">
-              <div className="text-base font-semibold tabular-nums text-[#2D3430] dark:text-[#EEF3EF]">
-                {String(draftHour).padStart(2, '0')}:{String(draftMinute).padStart(2, '0')} {draftPeriod}
+            {/* Top Digital HH : MM Display */}
+            <div className="flex flex-col items-center pb-3 mb-3 border-b border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.12)]">
+              <div className="flex items-center justify-center gap-1.5 tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => setDialMode('hour')}
+                  aria-pressed={dialMode === 'hour'}
+                  aria-label="Select hour"
+                  className={`min-w-14 rounded-xl px-2.5 py-1.5 text-2xl font-bold tracking-tight transition duration-200 cursor-pointer ${
+                    dialMode === 'hour'
+                      ? 'bg-[#E1ECE4] text-[#3A5442] ring-1 ring-[#46604E]/25 dark:bg-[#232D29] dark:text-[#A8CEB4] dark:ring-[#7EA88B]/30'
+                      : 'text-[#5E6B63] hover:bg-[#EFF4F0] hover:text-[#2D3430] dark:text-[#8E9C93] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF]'
+                  }`}
+                >
+                  {String(draftHour).padStart(2, '0')}
+                </button>
+                <span className="text-2xl font-bold text-[#5E6B63] dark:text-[#8E9C93]" aria-hidden="true">
+                  :
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDialMode('minute')}
+                  aria-pressed={dialMode === 'minute'}
+                  aria-label="Select minute"
+                  className={`min-w-14 rounded-xl px-2.5 py-1.5 text-2xl font-bold tracking-tight transition duration-200 cursor-pointer ${
+                    dialMode === 'minute'
+                      ? 'bg-[#E1ECE4] text-[#3A5442] ring-1 ring-[#46604E]/25 dark:bg-[#232D29] dark:text-[#A8CEB4] dark:ring-[#7EA88B]/30'
+                      : 'text-[#5E6B63] hover:bg-[#EFF4F0] hover:text-[#2D3430] dark:text-[#8E9C93] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF]'
+                  }`}
+                >
+                  {String(draftMinute).padStart(2, '0')}
+                </button>
               </div>
+              <p className="mt-1 text-[11px] font-medium text-[#5E6B63] dark:text-[#8E9C93]">
+                {dialMode === 'hour' ? 'Tap or drag to choose hour' : 'Tap or drag to choose minute'}
+              </p>
+            </div>
 
+            {/* Circular Analog Clock Dial */}
+            <div className="flex justify-center py-1">
+              <div
+                ref={dialRef}
+                role="slider"
+                aria-label={dialMode === 'hour' ? 'Hour dial' : 'Minute dial'}
+                aria-valuemin={dialMode === 'hour' ? 1 : 0}
+                aria-valuemax={dialMode === 'hour' ? 12 : 59}
+                aria-valuenow={dialMode === 'hour' ? draftHour : draftMinute}
+                onPointerDown={handleDialPointerDown}
+                onPointerMove={handleDialPointerMove}
+                onPointerUp={handleDialPointerUp}
+                onPointerCancel={handleDialPointerCancel}
+                style={{ width: DIAL_SIZE, height: DIAL_SIZE }}
+                className="relative rounded-full border border-[rgba(71,95,78,0.14)] bg-[#F1F5F2] dark:border-[rgba(169,201,179,0.16)] dark:bg-[#1A2620] select-none touch-none cursor-pointer"
+              >
+                {/* Clock Hand + Pivot SVG */}
+                <svg
+                  viewBox={`0 0 ${DIAL_SIZE} ${DIAL_SIZE}`}
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  aria-hidden="true"
+                >
+                  <line
+                    x1={DIAL_CENTER}
+                    y1={DIAL_CENTER}
+                    x2={handEndX}
+                    y2={handEndY}
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    className="text-[#46604E] dark:text-[#4E745B]"
+                  />
+                  <circle
+                    cx={DIAL_CENTER}
+                    cy={DIAL_CENTER}
+                    r="4"
+                    fill="currentColor"
+                    className="text-[#46604E] dark:text-[#4E745B]"
+                  />
+                  <circle
+                    cx={handEndX}
+                    cy={handEndY}
+                    r={isExactNonFiveMinute ? '13' : '17'}
+                    fill="currentColor"
+                    className="text-[#46604E] dark:text-[#4E745B]"
+                  />
+                  {isExactNonFiveMinute && (
+                    <circle
+                      cx={handEndX}
+                      cy={handEndY}
+                      r="3"
+                      fill="#ffffff"
+                    />
+                  )}
+                </svg>
+
+                {/* Dial Numbers */}
+                {(dialMode === 'hour' ? HOURS_12 : MINUTE_MARKS).map((val, idx) => {
+                  const angleRad = ((idx * 30) * Math.PI) / 180;
+                  const x = DIAL_CENTER + DIAL_RADIUS * Math.sin(angleRad);
+                  const y = DIAL_CENTER - DIAL_RADIUS * Math.cos(angleRad);
+                  const isSelected =
+                    dialMode === 'hour' ? draftHour === val : draftMinute === val;
+
+                  return (
+                    <span
+                      key={val}
+                      style={{
+                        left: `${x}px`,
+                        top: `${y}px`,
+                      }}
+                      className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-150 ${
+                        isSelected
+                          ? 'text-white dark:text-[#EEF3EF]'
+                          : 'text-[#2D3430] dark:text-[#DCE5DF]'
+                      }`}
+                    >
+                      {dialMode === 'minute' ? String(val).padStart(2, '0') : val}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* AM / PM Segmented Toggle Below Clock */}
+            <div className="mt-3 flex justify-center">
               <div
                 role="group"
                 aria-label="AM or PM"
@@ -188,10 +380,11 @@ export function BotanicalTimePicker({
                     <button
                       key={periodOpt}
                       type="button"
-                      onClick={() => applyDraft(draftHour, draftMinute, periodOpt)}
-                      className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      aria-pressed={active}
+                      onClick={() => commitDraft(draftHour, draftMinute, periodOpt)}
+                      className={`min-w-14 px-4 py-1.5 rounded-lg text-xs font-semibold transition duration-150 cursor-pointer ${
                         active
-                          ? 'bg-[#46604E] text-white shadow-2xs dark:bg-[#4C8261] dark:text-[#EEF3EF]'
+                          ? 'bg-[#46604E] text-white shadow-2xs dark:bg-[#4E745B] dark:text-[#EEF3EF]'
                           : 'text-[#5E6B63] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:text-[#EEF3EF]'
                       }`}
                     >
@@ -202,95 +395,18 @@ export function BotanicalTimePicker({
               </div>
             </div>
 
-            {/* Hours + Minutes Columns */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5E6B63] dark:text-[#8E9C93] mb-1.5">
-                  Hour
-                </p>
-                <div className="grid grid-cols-3 gap-1">
-                  {HOURS_12.map((hr) => {
-                    const active = draftHour === hr;
-                    return (
-                      <button
-                        key={hr}
-                        type="button"
-                        onClick={() => applyDraft(hr, draftMinute, draftPeriod)}
-                        className={`h-8 rounded-lg text-xs font-medium tabular-nums transition cursor-pointer ${
-                          active
-                            ? 'bg-[#46604E] text-white shadow-2xs dark:bg-[#4C8261] dark:text-[#EEF3EF]'
-                            : 'bg-[#EFF4F0]/80 text-[#2D3430] hover:bg-[#E1ECE4] dark:bg-[#222926] dark:text-[#DCE5DF] dark:hover:bg-[#2A332F]'
-                        }`}
-                      >
-                        {String(hr).padStart(2, '0')}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5E6B63] dark:text-[#8E9C93] mb-1.5">
-                  Minute
-                </p>
-                <div className="grid grid-cols-3 gap-1">
-                  {MINUTE_PRESETS.map((minOpt) => {
-                    const active = draftMinute === minOpt;
-                    return (
-                      <button
-                        key={minOpt}
-                        type="button"
-                        onClick={() => applyDraft(draftHour, minOpt, draftPeriod)}
-                        className={`h-8 rounded-lg text-xs font-medium tabular-nums transition cursor-pointer ${
-                          active
-                            ? 'bg-[#46604E] text-white shadow-2xs dark:bg-[#4C8261] dark:text-[#EEF3EF]'
-                            : 'bg-[#EFF4F0]/80 text-[#2D3430] hover:bg-[#E1ECE4] dark:bg-[#222926] dark:text-[#DCE5DF] dark:hover:bg-[#2A332F]'
-                        }`}
-                      >
-                        {String(minOpt).padStart(2, '0')}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Exact minute adjustment */}
-            <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[rgba(71,95,78,0.12)] bg-[#EFF4F0]/70 px-2.5 py-1.5 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#222926]/80">
-              <label htmlFor={`${id}-exact-min`} className="text-[11px] font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
-                Exact minute (00–59)
-              </label>
-              <input
-                id={`${id}-exact-min`}
-                type="number"
-                min={0}
-                max={59}
-                value={draftMinute}
-                onChange={(e) => {
-                  const raw = Number.parseInt(e.target.value, 10);
-                  const clamped = Number.isNaN(raw) ? 0 : Math.min(59, Math.max(0, raw));
-                  applyDraft(draftHour, clamped, draftPeriod);
-                }}
-                className="w-16 rounded-lg border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2 py-1 text-center text-xs font-medium tabular-nums text-[#2D3430] dark:border-[rgba(169,201,179,0.22)] dark:bg-[#101915] dark:text-[#EEF3EF]"
-              />
-            </div>
-
-            {/* Footer actions */}
+            {/* Bottom Clear + Done Row */}
             <div className="mt-3 pt-2.5 border-t border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.12)] flex items-center justify-between gap-2">
-              {allowClear ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onChange('');
-                    setIsOpen(false);
-                  }}
-                  className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#B8544E] hover:bg-[#F9EBE9] dark:text-[#E08983] dark:hover:bg-[#E08983]/15 cursor-pointer"
-                >
-                  Clear
-                </button>
-              ) : (
-                <span className="text-[11px] text-[#5E6B63] dark:text-[#8E9C93]">12-hour IST</span>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onChange('');
+                  setIsOpen(false);
+                }}
+                className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#B8544E] hover:bg-[#F9EBE9] dark:text-[#E08983] dark:hover:bg-[#E08983]/15 cursor-pointer"
+              >
+                Clear
+              </button>
 
               <button
                 type="button"
@@ -298,7 +414,7 @@ export function BotanicalTimePicker({
                   onChange(to24hString(draftHour, draftMinute, draftPeriod));
                   setIsOpen(false);
                 }}
-                className="rounded-lg bg-[#46604E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#3A5141] dark:bg-[#4C8261] dark:text-[#EEF3EF] dark:hover:bg-[#3F6E51] cursor-pointer"
+                className="rounded-lg bg-[#46604E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3A5141] dark:bg-[#4E745B] dark:text-[#EEF3EF] dark:hover:bg-[#3F6E51] cursor-pointer"
               >
                 Done
               </button>

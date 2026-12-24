@@ -38,11 +38,24 @@ function timingSafeEqualStr(a: string, b: string): boolean {
   return diff === 0;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_RE.test(value.trim());
+}
+
 function isAllowedPushEndpoint(rawEndpoint: string): boolean {
   if (!rawEndpoint || rawEndpoint.length > 512) return false;
   try {
     const parsed = new URL(rawEndpoint);
-    return parsed.protocol === 'https:' && ALLOWED_PUSH_HOST_RE.test(parsed.hostname);
+    return (
+      parsed.protocol === 'https:' &&
+      !parsed.username &&
+      !parsed.password &&
+      parsed.port === '' &&
+      ALLOWED_PUSH_HOST_RE.test(parsed.hostname)
+    );
   } catch {
     return false;
   }
@@ -108,10 +121,14 @@ Deno.serve(async (req: Request) => {
       event !== 'request_created' &&
       event !== 'request_accepted' &&
       event !== 'chat_message') ||
-    (isBugReportEvent && !bug_id) ||
-    (!isBugReportEvent && (!ride_id || !requester_id || (event === 'chat_message' && !sender_id)))
+    (isBugReportEvent && !isValidUuid(bug_id)) ||
+    (!isBugReportEvent &&
+      (!isValidUuid(ride_id) ||
+        !isValidUuid(requester_id) ||
+        (request_id !== undefined && request_id !== null && !isValidUuid(request_id)) ||
+        (event === 'chat_message' && !isValidUuid(sender_id))))
   ) {
-    return new Response(JSON.stringify({ error: 'Missing event fields' }), {
+    return new Response(JSON.stringify({ error: 'Missing or invalid event fields' }), {
       status: 400,
       headers: { 'Content-Type': 'application/json' },
     });

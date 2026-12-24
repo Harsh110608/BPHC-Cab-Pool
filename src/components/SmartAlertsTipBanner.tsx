@@ -78,7 +78,7 @@ export function SmartAlertsTipBanner() {
           <button
             type="button"
             disabled={busy}
-            onClick={() => void enableAlertsDirectly()}
+            onClick={() => void enableAlertsDirectly({ showIosGuideModal: true })}
             className="botanical-btn min-h-9 inline-flex items-center gap-1.5 rounded-xl bg-[#92400E] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#78350F] dark:bg-[#D97706] dark:text-[#111827] dark:hover:bg-[#F59E0B] disabled:opacity-60 whitespace-nowrap cursor-pointer"
           >
             <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

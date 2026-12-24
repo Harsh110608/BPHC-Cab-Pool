@@ -11,6 +11,13 @@ import { Bell, BellOff, PlusSquare, Share, Smartphone, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 export type PushAlertStatus = 'enabled' | 'prompt' | 'blocked' | 'unsupported';
+export type PushActivationOutcome =
+  | 'enabled'
+  | 'ios_blocked_outside_pwa'
+  | 'blocked'
+  | 'unsupported'
+  | 'cancelled'
+  | 'error';
 
 interface PushAlertsContextValue {
   status: PushAlertStatus;
@@ -20,7 +27,7 @@ interface PushAlertsContextValue {
   bannerDismissed: boolean;
   dismissBanner: () => void;
   handleAlertAction: () => Promise<void>;
-  enableAlertsDirectly: () => Promise<void>;
+  enableAlertsDirectly: (opts?: { showIosGuideModal?: boolean }) => Promise<PushActivationOutcome>;
   triggerContextualAlertPrompt: () => void;
   cleanupOnSignOut: () => Promise<void>;
 }
@@ -239,98 +246,109 @@ export function PushAlertsProvider({
     }
   }, [userId]);
 
-  const subscribeThisDevice = useCallback(async () => {
-    if (!userId) return;
+  const subscribeThisDevice = useCallback(
+    async (opts?: { showIosGuideModal?: boolean }): Promise<PushActivationOutcome> => {
+      if (!userId) return 'error';
 
-    if (isIos && !isStandalone) {
-      setOnboardingPromptOpen(false);
-      setHelpMode('ios_install');
-      return;
-    }
+      const showIosGuide = opts?.showIosGuideModal ?? true;
+      if (isIos && !isStandalone && !supportsBrowserPush()) {
+        setOnboardingPromptOpen(false);
+        if (showIosGuide) {
+          setHelpMode('ios_install');
+        }
+        return 'ios_blocked_outside_pwa';
+      }
 
-    if (!supportsBrowserPush()) {
-      setStatus('unsupported');
-      return;
-    }
+      if (!supportsBrowserPush()) {
+        setStatus('unsupported');
+        return 'unsupported';
+      }
 
-    if (Notification.permission === 'denied') {
-      setStatus('blocked');
-      setOnboardingPromptOpen(false);
-      setHelpMode('blocked');
-      return;
-    }
-
-    const vapidPublicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim();
-    if (!vapidPublicKey) {
-      setOnboardingPromptOpen(false);
-      setHelpErrorText(
-        'Push alerts require VITE_VAPID_PUBLIC_KEY to be configured in deployment secrets.'
-      );
-      setHelpMode('config_error');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      // Request permission strictly inside explicit click handler (iOS Safari compliant)
-      const permission = await Notification.requestPermission();
-      if (permission === 'denied') {
+      if (Notification.permission === 'denied') {
         setStatus('blocked');
         setOnboardingPromptOpen(false);
         setHelpMode('blocked');
-        return;
-      }
-      if (permission !== 'granted') {
-        setStatus('prompt');
-        return;
+        return 'blocked';
       }
 
-      const registration = await navigator.serviceWorker.ready;
-      let subscription = await registration.pushManager.getSubscription();
-      if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-        });
+      const vapidPublicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY ?? '').trim();
+      if (!vapidPublicKey) {
+        setOnboardingPromptOpen(false);
+        setHelpErrorText(
+          'Push alerts require VITE_VAPID_PUBLIC_KEY to be configured in deployment secrets.'
+        );
+        setHelpMode('config_error');
+        return 'error';
       }
 
-      const subJson = subscription.toJSON();
-      const p256dh = subJson.keys?.p256dh;
-      const auth = subJson.keys?.auth;
+      setBusy(true);
+      try {
+        // Request permission strictly inside explicit click handler (iOS Safari compliant)
+        const permission = await Notification.requestPermission();
+        if (permission === 'denied') {
+          setStatus('blocked');
+          setOnboardingPromptOpen(false);
+          setHelpMode('blocked');
+          return 'blocked';
+        }
+        if (permission !== 'granted') {
+          setStatus('prompt');
+          return 'cancelled';
+        }
 
-      if (!subscription.endpoint || !p256dh || !auth) {
-        throw new Error('Browser returned an incomplete push subscription.');
+        const registration = await navigator.serviceWorker.ready;
+        let subscription = await registration.pushManager.getSubscription();
+        if (!subscription) {
+          subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+          });
+        }
+
+        const subJson = subscription.toJSON();
+        const p256dh = subJson.keys?.p256dh;
+        const auth = subJson.keys?.auth;
+
+        if (!subscription.endpoint || !p256dh || !auth) {
+          throw new Error('Browser returned an incomplete push subscription.');
+        }
+
+        const { error } = await supabase.from('push_subscriptions').upsert(
+          {
+            user_id: userId,
+            endpoint: subscription.endpoint,
+            p256dh,
+            auth,
+            user_agent: navigator.userAgent.slice(0, 255),
+          },
+          { onConflict: 'user_id,endpoint' }
+        );
+
+        if (error) {
+          throw error;
+        }
+
+        setStatus('enabled');
+        setBannerDismissed(true);
+        setOnboardingPromptOpen(false);
+        onStatusToast('Push alerts enabled! You will be notified for ride requests & chats.');
+        return 'enabled';
+      } catch (err) {
+        if (isIos && !isStandalone) {
+          return 'ios_blocked_outside_pwa';
+        }
+        setOnboardingPromptOpen(false);
+        setHelpErrorText(
+          err instanceof Error ? err.message : 'Unable to enable push alerts on this browser.'
+        );
+        setHelpMode('config_error');
+        return 'error';
+      } finally {
+        setBusy(false);
       }
-
-      const { error } = await supabase.from('push_subscriptions').upsert(
-        {
-          user_id: userId,
-          endpoint: subscription.endpoint,
-          p256dh,
-          auth,
-          user_agent: navigator.userAgent.slice(0, 255),
-        },
-        { onConflict: 'user_id,endpoint' }
-      );
-
-      if (error) {
-        throw error;
-      }
-
-      setStatus('enabled');
-      setBannerDismissed(true);
-      setOnboardingPromptOpen(false);
-      onStatusToast('Push alerts enabled! You will be notified for ride requests & chats.');
-    } catch (err) {
-      setOnboardingPromptOpen(false);
-      setHelpErrorText(
-        err instanceof Error ? err.message : 'Unable to enable push alerts on this browser.'
-      );
-      setHelpMode('config_error');
-    } finally {
-      setBusy(false);
-    }
-  }, [userId, isIos, isStandalone, onStatusToast]);
+    },
+    [userId, isIos, isStandalone, onStatusToast]
+  );
 
   const handleAlertAction = useCallback(async () => {
     if (!userId) return;
@@ -358,18 +376,21 @@ export function PushAlertsProvider({
       return;
     }
 
-    await subscribeThisDevice();
+    const outcome = await subscribeThisDevice({ showIosGuideModal: true });
+    if (outcome === 'ios_blocked_outside_pwa') {
+      setHelpMode('ios_install');
+    }
   }, [userId, status, subscribeThisDevice, onStatusToast]);
 
-  const enableAlertsDirectly = useCallback(async () => {
-    if (!userId || status === 'enabled' || status === 'unsupported') return;
-    if (isIos && !isStandalone) {
-      setPromptView('ios_guide');
-      setOnboardingPromptOpen(true);
-      return;
-    }
-    await subscribeThisDevice();
-  }, [userId, status, isIos, isStandalone, subscribeThisDevice]);
+  const enableAlertsDirectly = useCallback(
+    async (opts?: { showIosGuideModal?: boolean }): Promise<PushActivationOutcome> => {
+      if (!userId) return 'error';
+      if (status === 'enabled') return 'enabled';
+      if (status === 'unsupported') return 'unsupported';
+      return subscribeThisDevice({ showIosGuideModal: opts?.showIosGuideModal ?? true });
+    },
+    [userId, status, subscribeThisDevice]
+  );
 
   return (
     <PushAlertsContext.Provider

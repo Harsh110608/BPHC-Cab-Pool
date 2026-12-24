@@ -1,4 +1,4 @@
--- Relax flexibility_mins (15..360 mins = up to 6 hrs) and seats_available (1..15 co-travelers)
+-- Relax flexibility_mins (15..360 mins = up to 6 hrs) and seats_available (1..8 co-travelers)
 -- Idempotent migration script for BPHC Cab Pool.
 
 DO $$
@@ -24,7 +24,7 @@ END $$;
 
 ALTER TABLE public.rides
   ADD CONSTRAINT rides_flexibility_mins_check CHECK (flexibility_mins BETWEEN 15 AND 360),
-  ADD CONSTRAINT rides_seats_available_check CHECK (seats_available BETWEEN 1 AND 15);
+  ADD CONSTRAINT rides_seats_available_check CHECK (seats_available BETWEEN 1 AND 8);
 
 CREATE OR REPLACE FUNCTION public.create_ride(
   p_display_name text,
@@ -87,8 +87,8 @@ BEGIN
       USING errcode = '22023';
   END IF;
 
-  IF p_seats_available IS NULL OR p_seats_available < 1 OR p_seats_available > 15 THEN
-    RAISE EXCEPTION 'Co-travelers needed must be between 1 and 15.'
+  IF p_seats_available IS NULL OR p_seats_available < 1 OR p_seats_available > 8 THEN
+    RAISE EXCEPTION 'Co-travelers needed must be between 1 and 8.'
       USING errcode = '22023';
   END IF;
 

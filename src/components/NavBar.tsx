@@ -31,7 +31,7 @@ export function NavBar({
   onNavigateToMyRides,
   onSignOut,
 }: NavBarProps) {
-  const { status: pushStatus, busy: pushBusy, enableAlertsDirectly } = usePushAlerts();
+  const { status: pushStatus, busy: pushBusy, handleAlertAction } = usePushAlerts();
   const showHeaderEnableAlerts = pushStatus !== 'enabled' && pushStatus !== 'unsupported';
 
   return (
@@ -131,7 +131,7 @@ export function NavBar({
               <button
                 type="button"
                 disabled={pushBusy}
-                onClick={() => void enableAlertsDirectly()}
+                onClick={() => void handleAlertAction()}
                 aria-label="Turn on instant alerts"
                 title="Turn on instant alerts"
                 className="botanical-btn min-h-9 sm:min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#46604E] px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold text-[#F8F7F4] shadow-2xs hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 whitespace-nowrap cursor-pointer shrink-0"

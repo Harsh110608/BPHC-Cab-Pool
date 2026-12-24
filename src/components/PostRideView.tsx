@@ -78,7 +78,7 @@ export function PostRideView({
   onOpenChat,
   onStatusToast,
 }: PostRideViewProps) {
-  const { emptySearchDraft, clearEmptySearchDraft } = useRideFilters();
+  const { emptySearchDraft, clearEmptySearchDraft, clearFilters } = useRideFilters();
   const { triggerContextualAlertPrompt } = usePushAlerts();
   const todayIst = getTodayIstDateString();
   const maxIstDate = getMaxIstDateString(3);
@@ -117,6 +117,7 @@ export function PostRideView({
   const [coTravelers, setCoTravelers] = useState<CoTravelerCount>(2);
   const [isCustomCoTravelers, setIsCustomCoTravelers] = useState(false);
   const [customCoTravelersInput, setCustomCoTravelersInput] = useState('5');
+  const [customCoLimitHint, setCustomCoLimitHint] = useState(false);
   const [genderPref, setGenderPref] = useState<GenderPref>('Any');
 
   const displayName = profile.display_name;
@@ -218,10 +219,12 @@ export function PostRideView({
       setCoTravelers(2);
       setIsCustomCoTravelers(false);
       setCustomCoTravelersInput('5');
+      setCustomCoLimitHint(false);
       setHasSearchDraft(false);
       setEditingTripDetails(false);
       setSubmitAttempted(false);
       clearEmptySearchDraft();
+      clearFilters();
 
       const okMsg = 'Ride posted! Students can now send you a join request.';
       setSuccessMessage(okMsg);
@@ -306,8 +309,11 @@ export function PostRideView({
     }
 
     const parsedCustomCo = Number.parseInt(customCoTravelersInput, 10);
-    if (isCustomCoTravelers && (Number.isNaN(parsedCustomCo) || parsedCustomCo < 1 || parsedCustomCo > 15)) {
-      setFormError('Please enter a valid number of co-travelers between 1 and 15.');
+    if (
+      isCustomCoTravelers &&
+      (!customCoTravelersInput || Number.isNaN(parsedCustomCo) || parsedCustomCo < 1 || parsedCustomCo > 8)
+    ) {
+      setFormError('Please enter a valid number of co-travelers between 1 and 8.');
       document.getElementById('post-custom-cotravelers')?.focus();
       return;
     }
@@ -456,6 +462,7 @@ export function PostRideView({
     setCoTravelers(2);
     setIsCustomCoTravelers(false);
     setCustomCoTravelersInput('5');
+    setCustomCoLimitHint(false);
     setGenderPref('Any');
     setNotes('');
     setFormError(null);
@@ -847,8 +854,9 @@ export function PostRideView({
                 aria-pressed={isCustomCoTravelers}
                 onClick={() => {
                   setIsCustomCoTravelers(true);
+                  setCustomCoLimitHint(false);
                   const parsed = Number.parseInt(customCoTravelersInput, 10);
-                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 15) {
+                  if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 8) {
                     setCoTravelers(parsed);
                   } else {
                     setCustomCoTravelersInput('5');
@@ -869,24 +877,42 @@ export function PostRideView({
               <div className="pt-1.5 flex flex-wrap items-center gap-3 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#EFF4F0]/75 px-3 py-2.5 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#1F2629]">
                 <input
                   id="post-custom-cotravelers"
-                  type="number"
-                  min={1}
-                  max={15}
-                  step={1}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[1-8]"
+                  maxLength={1}
+                  placeholder="1–8"
                   value={customCoTravelersInput}
                   onChange={(e) => {
                     const raw = e.target.value;
-                    setCustomCoTravelersInput(raw);
-                    const parsed = Number.parseInt(raw, 10);
-                    if (!Number.isNaN(parsed)) {
-                      setCoTravelers(Math.min(15, Math.max(1, parsed)));
+                    if (raw === '') {
+                      setCustomCoTravelersInput('');
+                      setCustomCoLimitHint(false);
+                      return;
                     }
+                    if (!/^\d+$/.test(raw)) {
+                      return;
+                    }
+                    const parsed = Number.parseInt(raw, 10);
+                    if (parsed < 1 || parsed > 8) {
+                      setCustomCoLimitHint(true);
+                      return;
+                    }
+                    setCustomCoLimitHint(false);
+                    setCustomCoTravelersInput(String(parsed));
+                    setCoTravelers(parsed);
                   }}
-                  aria-label="Exact number of co-travelers"
-                  className="w-24 rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-3 py-2 text-center text-sm font-semibold tabular-nums text-[#2D3430] focus:border-[#46604E] focus:outline-none dark:border-[rgba(169,201,179,0.22)] dark:bg-[#101915] dark:text-[#EEF3EF] dark:focus:border-[#6BA380]"
+                  aria-label="Exact number of co-travelers (1 to 8)"
+                  className="w-20 rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-3 py-2 text-center text-sm font-semibold tabular-nums text-[#2D3430] focus:border-[#46604E] focus:outline-none dark:border-[rgba(169,201,179,0.22)] dark:bg-[#101915] dark:text-[#EEF3EF] dark:focus:border-[#6BA380]"
                 />
-                <span className="text-xs text-[#5E6B63] dark:text-[#A5B3AA]">
-                  Enter exact number of co-travelers (1–15)
+                <span
+                  className={`text-xs ${
+                    customCoLimitHint
+                      ? 'font-semibold text-[#B8544E] dark:text-[#E08983]'
+                      : 'text-[#5E6B63] dark:text-[#A5B3AA]'
+                  }`}
+                >
+                  {customCoLimitHint ? 'Max 8 co-travelers' : 'Max 8 co-travelers (1–8)'}
                 </span>
               </div>
             )}
