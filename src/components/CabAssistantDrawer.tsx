@@ -13,6 +13,7 @@ import {
   HelpCircle,
   Lightbulb,
   Loader2,
+  MapPin,
   MessageCircle,
   Moon,
   RefreshCw,
@@ -60,6 +61,7 @@ import {
 import type { Database } from '../types/database';
 import { BotanicalDatePicker } from './BotanicalDatePicker';
 import { BotanicalTimePicker } from './BotanicalTimePicker';
+import { LocationSelect } from './LocationSelect';
 import type { ActiveChatTarget } from './ChatModal';
 
 type SearchRideRow = Database['public']['Functions']['search_rides']['Returns'][number];
@@ -468,6 +470,7 @@ export default function CabAssistantDrawer({
   const [thinking, setThinking] = useState(false);
   const [calendarPickerOpen, setCalendarPickerOpen] = useState(false);
   const [clockPickerOpen, setClockPickerOpen] = useState(false);
+  const [locationPickerField, setLocationPickerField] = useState<'origin' | 'destination' | null>(null);
   const [customSeatsOpen, setCustomSeatsOpen] = useState(false);
   const [customSeatsInput, setCustomSeatsInput] = useState('');
 
@@ -491,9 +494,10 @@ export default function CabAssistantDrawer({
     if (!isOpen) return;
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        if (calendarPickerOpen || clockPickerOpen) {
+        if (calendarPickerOpen || clockPickerOpen || locationPickerField) {
           setCalendarPickerOpen(false);
           setClockPickerOpen(false);
+          setLocationPickerField(null);
           return;
         }
         onClose();
@@ -501,7 +505,7 @@ export default function CabAssistantDrawer({
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, calendarPickerOpen, clockPickerOpen]);
+  }, [isOpen, onClose, calendarPickerOpen, clockPickerOpen, locationPickerField]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -3270,10 +3274,29 @@ export default function CabAssistantDrawer({
                             {opt.label}
                           </button>
                         ))}
+                        {(msg.wizardPrompt.field === 'origin' ||
+                          msg.wizardPrompt.field === 'destination') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              inputRef.current?.blur();
+                              setLocationPickerField(
+                                msg.wizardPrompt!.field as 'origin' | 'destination'
+                              );
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#46604E]/35 bg-[#E1ECE4] px-2.5 py-1 text-[11px] font-semibold text-[#3A5442] transition hover:bg-[#D5E6DA] dark:border-[#5CE1B8]/40 dark:bg-[#153126] dark:text-[#A7F3D0] dark:hover:bg-[#1D4032] cursor-pointer"
+                          >
+                            <MapPin className="h-3 w-3" aria-hidden="true" />
+                            Choose from list
+                          </button>
+                        )}
                         {msg.wizardPrompt.field === 'date' && (
                           <button
                             type="button"
-                            onClick={() => setCalendarPickerOpen(true)}
+                            onClick={() => {
+                              inputRef.current?.blur();
+                              setCalendarPickerOpen(true);
+                            }}
                             className="inline-flex items-center gap-1 rounded-xl border border-[#46604E]/35 bg-[#E1ECE4] px-2.5 py-1 text-[11px] font-semibold text-[#3A5442] transition hover:bg-[#D5E6DA] dark:border-[#5CE1B8]/40 dark:bg-[#153126] dark:text-[#A7F3D0] dark:hover:bg-[#1D4032] cursor-pointer"
                           >
                             <Calendar className="h-3 w-3" aria-hidden="true" />
@@ -3283,7 +3306,10 @@ export default function CabAssistantDrawer({
                         {msg.wizardPrompt.field === 'time' && (
                           <button
                             type="button"
-                            onClick={() => setClockPickerOpen(true)}
+                            onClick={() => {
+                              inputRef.current?.blur();
+                              setClockPickerOpen(true);
+                            }}
                             className="inline-flex items-center gap-1 rounded-xl border border-[#46604E]/35 bg-[#E1ECE4] px-2.5 py-1 text-[11px] font-semibold text-[#3A5442] transition hover:bg-[#D5E6DA] dark:border-[#5CE1B8]/40 dark:bg-[#153126] dark:text-[#A7F3D0] dark:hover:bg-[#1D4032] cursor-pointer"
                           >
                             <Clock className="h-3 w-3" aria-hidden="true" />
@@ -3896,6 +3922,27 @@ export default function CabAssistantDrawer({
           </p>
         </div>
       </section>
+
+      {locationPickerField && (
+        <LocationSelect
+          id={`jarvis-${locationPickerField}-picker`}
+          label={locationPickerField === 'origin' ? 'Origin' : 'Destination'}
+          value={locationPickerField === 'origin' ? rideDraft.origin : rideDraft.destination}
+          customValue=""
+          modalOnly
+          onDismiss={() => setLocationPickerField(null)}
+          onCustomChange={() => {
+            // Custom location value is committed through onSelectChange in modalOnly mode
+          }}
+          onSelectChange={(selected) => {
+            const targetField = locationPickerField;
+            setLocationPickerField(null);
+            if (selected) {
+              applyWizardAnswer(targetField, selected, selected);
+            }
+          }}
+        />
+      )}
 
       {calendarPickerOpen && (
         <BotanicalDatePicker

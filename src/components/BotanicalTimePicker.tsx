@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Clock, X } from 'lucide-react';
 import { format24hTo12h } from '../lib/time';
 
@@ -71,6 +72,7 @@ export function BotanicalTimePicker({
   const [draftPeriod, setDraftPeriod] = useState<'AM' | 'PM'>(initial.period);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const dialRef = useRef<HTMLDivElement>(null);
   const activePointerIdRef = useRef<number | null>(null);
   const panelId = useId();
@@ -89,12 +91,14 @@ export function BotanicalTimePicker({
     if (!isOpen) return;
 
     function handleClickOutside(event: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        if (modalOnly) {
-          onDismiss?.();
-        } else {
-          setIsOpen(false);
-        }
+      if (modalOnly) return; // Backdrop click handles dismissal cleanly in modalOnly mode
+      const target = event.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        !(panelRef.current && panelRef.current.contains(target))
+      ) {
+        setIsOpen(false);
       }
     }
 
@@ -149,7 +153,11 @@ export function BotanicalTimePicker({
   function handleDialPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     e.preventDefault();
     activePointerIdRef.current = e.pointerId;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore on browsers that disallow capture on synthetic/canceled pointers
+    }
     setIsDragging(true);
     updateDialFromPointer(e.clientX, e.clientY);
   }
@@ -162,8 +170,12 @@ export function BotanicalTimePicker({
   function handleDialPointerUp(e: React.PointerEvent<HTMLDivElement>) {
     if (activePointerIdRef.current !== e.pointerId) return;
     activePointerIdRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore pointer capture release errors on iOS WebKit
     }
     setIsDragging(false);
     updateDialFromPointer(e.clientX, e.clientY);
@@ -175,8 +187,12 @@ export function BotanicalTimePicker({
   function handleDialPointerCancel(e: React.PointerEvent<HTMLDivElement>) {
     if (activePointerIdRef.current !== e.pointerId) return;
     activePointerIdRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore pointer capture release errors on iOS WebKit
     }
     setIsDragging(false);
   }
@@ -190,93 +206,36 @@ export function BotanicalTimePicker({
   const handEndY = DIAL_CENTER - DIAL_RADIUS * Math.cos(activeRad);
   const isExactNonFiveMinute = dialMode === 'minute' && draftMinute % 5 !== 0;
 
-  return (
-    <div ref={containerRef} className={`relative w-full max-w-full min-w-0 ${isOpen ? 'z-40' : 'z-10'}`}>
-      {!modalOnly && (
-        <>
-          {label && (
-            <label htmlFor={id} className="block text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA] mb-1">
-              {label}
-              {required && (
-                <span className="text-[#B8544E] dark:text-[#E08983] ml-0.5" aria-hidden="true">
-                  *
-                </span>
-              )}
-            </label>
-          )}
-
-          <div className="relative flex w-full max-w-full min-w-0 items-center">
-            <button
-              id={id}
-              type="button"
-              aria-expanded={isOpen}
-              aria-controls={panelId}
-              aria-invalid={invalid || undefined}
-              onClick={() => (isOpen ? setIsOpen(false) : openPopover())}
-              className={`w-full max-w-full min-w-0 overflow-hidden min-h-11.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm shadow-2xs transition cursor-pointer ${
-                invalid
-                  ? 'border-[#B8544E] dark:border-[#E08983] bg-[#F8F7F4] dark:bg-[#222926]'
-                  : 'border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380]'
-              } ${allowClear && hasValue ? 'pr-9' : ''}`}
-            >
-              <span className="min-w-0 flex-1 flex items-center gap-2">
-                <Clock
-                  className={`h-4 w-4 shrink-0 ${
-                    hasValue ? 'text-[#46604E] dark:text-[#88B899]' : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span
-                  className={`min-w-0 flex-1 truncate tabular-nums ${
-                    hasValue
-                      ? 'font-medium text-[#2D3430] dark:text-[#EEF3EF]'
-                      : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
-                  }`}
-                >
-                  {displayValue}
-                </span>
-              </span>
-            </button>
-
-            {allowClear && hasValue && (
-              <button
-                type="button"
-                aria-label="Clear time"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onChange('');
-                  setIsOpen(false);
-                }}
-                className="shrink-0 absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] dark:hover:text-[#EEF3EF] cursor-pointer"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        </>
-      )}
-
-      {isOpen && (
-        <>
-          <div
-            className={`fixed inset-0 bg-[#2D3430]/35 dark:bg-black/65 backdrop-blur-[2px] ${
-              modalOnly ? 'z-[70]' : 'z-40 sm:hidden'
-            }`}
-            onClick={closePicker}
-            aria-hidden="true"
-          />
-          <div
-            id={panelId}
-            role="dialog"
-            aria-label="Choose time (12-hour analog clock)"
-            className={
-              modalOnly
-                ? 'fixed inset-x-4 top-1/2 -translate-y-1/2 mx-auto w-[calc(100%-2rem)] max-w-[300px] z-[71] rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-4 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.45)] dark:border-[#5CE1B8]/30 dark:bg-[#181D20] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.8)] transition-all duration-200 ease-out'
-                : `fixed inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-w-[300px] sm:max-w-none sm:w-[292px] sm:mx-0 sm:absolute sm:inset-x-auto sm:top-full sm:translate-y-0 sm:mt-1.5 ${
-                    align === 'right' ? 'sm:right-0' : 'sm:left-0'
-                  } z-50 rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-4 shadow-[0_18px_40px_-12px_rgba(45,52,48,0.24)] dark:border-[rgba(169,201,179,0.22)] dark:bg-[#181D20] dark:shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)] transition-all duration-200 ease-out`
-            }
-          >
+  const panelContent = isOpen ? (
+    <>
+      <div
+        className={`fixed inset-0 bg-[#2D3430]/35 dark:bg-black/65 backdrop-blur-[2px] ${
+          modalOnly ? 'z-[120]' : 'z-40 sm:hidden'
+        }`}
+        onClick={closePicker}
+        aria-hidden="true"
+      />
+      <div
+        className={
+          modalOnly
+            ? 'fixed inset-0 z-[121] flex items-center justify-center p-4 pointer-events-none'
+            : 'contents'
+        }
+      >
+        <div
+          ref={panelRef}
+          id={panelId}
+          role="dialog"
+          aria-modal={modalOnly || undefined}
+          aria-label="Choose time (12-hour analog clock)"
+          className={
+            modalOnly
+              ? 'pointer-events-auto w-full max-w-[300px] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-4 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.45)] dark:border-[#5CE1B8]/30 dark:bg-[#181D20] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.8)] transition-all duration-200 ease-out'
+              : `fixed inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-w-[300px] sm:max-w-none sm:w-[292px] sm:mx-0 sm:absolute sm:inset-x-auto sm:top-full sm:translate-y-0 sm:mt-1.5 ${
+                  align === 'right' ? 'sm:right-0' : 'sm:left-0'
+                } z-50 rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-4 shadow-[0_18px_40px_-12px_rgba(45,52,48,0.24)] dark:border-[rgba(169,201,179,0.22)] dark:bg-[#181D20] dark:shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)] transition-all duration-200 ease-out`
+          }
+        >
             {/* Top Digital HH : MM Display */}
             <div className="flex flex-col items-center pb-3 mb-3 border-b border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.12)]">
               <div className="flex items-center justify-center gap-1.5 tabular-nums">
@@ -459,9 +418,78 @@ export function BotanicalTimePicker({
                 Done
               </button>
             </div>
-          </div>
-        </>
+        </div>
+      </div>
+    </>
+  ) : null;
+
+  if (modalOnly) {
+    return typeof document !== 'undefined' ? createPortal(panelContent, document.body) : null;
+  }
+
+  return (
+    <div ref={containerRef} className={`relative w-full max-w-full min-w-0 ${isOpen ? 'z-40' : 'z-10'}`}>
+      {label && (
+        <label htmlFor={id} className="block text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA] mb-1">
+          {label}
+          {required && (
+            <span className="text-[#B8544E] dark:text-[#E08983] ml-0.5" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
       )}
+
+      <div className="relative flex w-full max-w-full min-w-0 items-center">
+        <button
+          id={id}
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          aria-invalid={invalid || undefined}
+          onClick={() => (isOpen ? setIsOpen(false) : openPopover())}
+          className={`w-full max-w-full min-w-0 overflow-hidden min-h-11.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm shadow-2xs transition cursor-pointer ${
+            invalid
+              ? 'border-[#B8544E] dark:border-[#E08983] bg-[#F8F7F4] dark:bg-[#222926]'
+              : 'border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380]'
+          } ${allowClear && hasValue ? 'pr-9' : ''}`}
+        >
+          <span className="min-w-0 flex-1 flex items-center gap-2">
+            <Clock
+              className={`h-4 w-4 shrink-0 ${
+                hasValue ? 'text-[#46604E] dark:text-[#88B899]' : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
+              }`}
+              aria-hidden="true"
+            />
+            <span
+              className={`min-w-0 flex-1 truncate tabular-nums ${
+                hasValue
+                  ? 'font-medium text-[#2D3430] dark:text-[#EEF3EF]'
+                  : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
+              }`}
+            >
+              {displayValue}
+            </span>
+          </span>
+        </button>
+
+        {allowClear && hasValue && (
+          <button
+            type="button"
+            aria-label="Clear time"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange('');
+              setIsOpen(false);
+            }}
+            className="shrink-0 absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] dark:hover:text-[#EEF3EF] cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {panelContent}
     </div>
   );
 }

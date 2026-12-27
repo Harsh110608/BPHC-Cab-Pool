@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Building2,
@@ -31,6 +32,8 @@ interface LocationSelectProps {
   hideLabel?: boolean;
   placeholder?: string;
   required?: boolean;
+  modalOnly?: boolean;
+  onDismiss?: () => void;
   onSelectChange: (nextValue: string) => void;
   onCustomChange: (nextCustom: string) => void;
 }
@@ -77,14 +80,19 @@ export function LocationSelect({
   hideLabel = false,
   placeholder,
   required = false,
+  modalOnly = false,
+  onDismiss,
   onSelectChange,
   onCustomChange,
 }: LocationSelectProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(modalOnly);
   const [activeCategoryId, setActiveCategoryId] = useState<LocationCategory['id'] | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [modalCustomMode, setModalCustomMode] = useState(false);
+  const [modalCustomDraft, setModalCustomDraft] = useState('');
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const customInputRef = useRef<HTMLInputElement>(null);
   const panelId = useId();
 
@@ -97,19 +105,39 @@ export function LocationSelect({
     ? LOCATION_CATEGORIES.find((c) => c.id === activeCategoryId) ?? null
     : null;
 
+  function closePanel() {
+    setIsOpen(false);
+    setActiveCategoryId(null);
+    setSearchQuery('');
+    setModalCustomMode(false);
+    setModalCustomDraft('');
+    onDismiss?.();
+  }
+
   useEffect(() => {
     if (!isOpen) return;
 
     function handlePointerDown(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      if (modalOnly) return; // Backdrop click handles dismissal cleanly in modalOnly mode
+      const target = e.target as Node;
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(target) &&
+        !(panelRef.current && panelRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     }
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
-        if (activeCategoryId !== null) {
+        e.stopPropagation();
+        if (modalCustomMode) {
+          setModalCustomMode(false);
+        } else if (activeCategoryId !== null) {
           setActiveCategoryId(null);
+        } else if (modalOnly) {
+          onDismiss?.();
         } else {
           setIsOpen(false);
         }
@@ -122,13 +150,15 @@ export function LocationSelect({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, activeCategoryId]);
+  }, [isOpen, activeCategoryId, modalCustomMode, modalOnly, onDismiss]);
 
   useEffect(() => {
     // Always open/close back onto the clean Main Menu View
     setActiveCategoryId(null);
     if (!isOpen) {
       setSearchQuery('');
+      setModalCustomMode(false);
+      setModalCustomDraft('');
     }
   }, [isOpen]);
 
@@ -157,7 +187,16 @@ export function LocationSelect({
   }, [searchQuery]);
 
   function selectOption(nextVal: string) {
+    if (modalOnly && nextVal === CUSTOM_LOCATION_OPTION) {
+      setModalCustomMode(true);
+      setModalCustomDraft(customValue);
+      return;
+    }
     onSelectChange(nextVal);
+    if (modalOnly) {
+      closePanel();
+      return;
+    }
     setIsOpen(false);
     if (nextVal === CUSTOM_LOCATION_OPTION) {
       window.setTimeout(() => customInputRef.current?.focus(), 30);
@@ -166,10 +205,24 @@ export function LocationSelect({
 
   function handleUseSearchAsCustom() {
     const clean = sanitizeLocationText(searchQuery).trim();
+    if (modalOnly) {
+      onCustomChange(clean);
+      onSelectChange(clean);
+      closePanel();
+      return;
+    }
     onSelectChange(CUSTOM_LOCATION_OPTION);
     onCustomChange(clean);
     setIsOpen(false);
     window.setTimeout(() => customInputRef.current?.focus(), 30);
+  }
+
+  function handleConfirmModalCustom() {
+    const clean = sanitizeLocationText(modalCustomDraft).trim();
+    if (clean.length < 2) return;
+    onCustomChange(clean);
+    onSelectChange(clean);
+    closePanel();
   }
 
   const displayLabel = isCustom
@@ -181,86 +234,101 @@ export function LocationSelect({
   const hasSelection = value !== '';
   const ActiveCatIcon = activeCategory ? getCategoryIcon(activeCategory.id) : MapPin;
 
-  return (
-    <div
-      ref={containerRef}
-      className={`relative w-full max-w-full min-w-0 space-y-1.5 ${isOpen ? 'z-30' : 'z-10'}`}
-    >
-      {!hideLabel && (
-        <label htmlFor={id} className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
-          {label}
-          {required && (
-            <span className="text-[#B8544E] dark:text-[#E08983] ml-0.5" aria-hidden="true">
-              *
-            </span>
-          )}
-        </label>
-      )}
-
-      <div className="relative flex w-full max-w-full min-w-0 items-center">
-        <button
-          id={id}
-          type="button"
-          aria-expanded={isOpen}
-          aria-controls={panelId}
-          onClick={() => setIsOpen((prev) => !prev)}
-          className={`w-full max-w-full min-w-0 overflow-hidden min-h-12 flex items-center justify-between gap-2 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3.5 py-2.5 text-left shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380] cursor-pointer ${
-            allowAny && hasSelection ? 'pr-15' : ''
-          }`}
-        >
-          <span className="min-w-0 flex-1 flex items-center gap-2.5">
-            <LeadingIcon
-              className={`h-4 w-4 shrink-0 ${
-                hasSelection
-                  ? 'text-[#46604E] dark:text-[#88B899]'
-                  : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
-              }`}
-              aria-hidden="true"
-            />
-            <span
-              className={`min-w-0 flex-1 truncate text-left text-sm ${
-                hasSelection
-                  ? 'font-medium text-[#2D3430] dark:text-[#EEF3EF]'
-                  : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
-              }`}
-            >
-              {displayLabel}
-            </span>
-          </span>
-
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 text-[#5E6B63] dark:text-[#A5B3AA] transition-transform duration-200 ease-out ${
-              isOpen ? 'rotate-180' : ''
-            }`}
-            aria-hidden="true"
-          />
-        </button>
-
-        {allowAny && hasSelection && (
-          <button
-            type="button"
-            aria-label={`Clear ${label.toLowerCase()}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelectChange('');
-              setIsOpen(false);
-            }}
-            className="shrink-0 absolute right-9 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] dark:hover:text-[#EEF3EF] cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-
-      {/* Uniform Hierarchical Location Picker Panel */}
-      {isOpen && (
+  const panelBody = isOpen ? (
+    <>
+      {modalOnly && (
         <div
+          className="fixed inset-0 z-[120] bg-[#2D3430]/35 dark:bg-black/65 backdrop-blur-[2px]"
+          onClick={closePanel}
+          aria-hidden="true"
+        />
+      )}
+      <div
+        className={
+          modalOnly
+            ? 'fixed inset-0 z-[121] flex items-center justify-center p-4 pointer-events-none'
+            : 'contents'
+        }
+      >
+        <div
+          ref={panelRef}
           id={panelId}
-          role="region"
+          role={modalOnly ? 'dialog' : 'region'}
+          aria-modal={modalOnly || undefined}
           aria-label={`Choose ${label.toLowerCase()}`}
-          className="absolute left-0 right-0 top-full mt-1.5 w-full max-w-full rounded-2xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#181D20] shadow-[0_18px_40px_-10px_rgba(45,52,48,0.24)] dark:shadow-black/75 overflow-hidden transition-all duration-200 ease-out"
+          className={
+            modalOnly
+              ? 'pointer-events-auto w-full max-w-[360px] max-h-[calc(100dvh-2rem)] flex flex-col rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] dark:border-[#5CE1B8]/30 dark:bg-[#181D20] shadow-[0_24px_56px_-12px_rgba(0,0,0,0.45)] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.8)] overflow-hidden transition-all duration-200 ease-out'
+              : 'absolute left-0 right-0 top-full mt-1.5 w-full max-w-full rounded-2xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#181D20] shadow-[0_18px_40px_-10px_rgba(45,52,48,0.24)] dark:shadow-black/75 overflow-hidden transition-all duration-200 ease-out'
+          }
         >
-          {activeCategory ? (
+          {modalOnly && (
+            <div className="flex items-center justify-between gap-2 border-b border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.14)] bg-[#F1F5F2] dark:bg-[#13171A] px-3.5 py-2.5 shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <MapPin className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#5CE1B8]" aria-hidden="true" />
+                <span className="truncate text-sm font-bold text-[#2D3430] dark:text-[#EEF3EF]">
+                  Choose {label}
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label={`Close ${label.toLowerCase()} list`}
+                onClick={closePanel}
+                className="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-lg text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#222926] dark:hover:text-[#EEF3EF] cursor-pointer"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {modalOnly && modalCustomMode ? (
+            <div className="p-3.5 space-y-3">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalCustomMode(false)}
+                  aria-label="Back to locations list"
+                  className="min-h-8 min-w-8 shrink-0 inline-flex items-center justify-center rounded-lg border border-[rgba(71,95,78,0.14)] bg-[#F8F7F4] text-[#2D3430] hover:bg-[#E1ECE4] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <span className="text-xs font-bold text-[#2D3430] dark:text-[#EEF3EF]">
+                  Custom {label}
+                </span>
+              </div>
+              <input
+                type="text"
+                maxLength={60}
+                value={modalCustomDraft}
+                onChange={(e) => setModalCustomDraft(sanitizeLocationText(e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && modalCustomDraft.trim().length >= 2) {
+                    e.preventDefault();
+                    handleConfirmModalCustom();
+                  }
+                }}
+                placeholder="e.g., Tarnaka Metro Station"
+                className="w-full min-h-11 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3.5 py-2 text-sm text-[#2D3430] dark:text-[#EEF3EF] placeholder:text-[#5E6B63]/65 dark:placeholder:text-[#9BA8A0] focus:border-[#46604E] focus:outline-none"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setModalCustomMode(false)}
+                  className="rounded-xl px-3 py-1.5 text-xs font-medium text-[#5E6B63] hover:bg-[#E1ECE4] dark:text-[#A5B3AA] dark:hover:bg-[#222926] cursor-pointer"
+                >
+                  Back
+                </button>
+                <button
+                  type="button"
+                  disabled={modalCustomDraft.trim().length < 2}
+                  onClick={handleConfirmModalCustom}
+                  className="rounded-xl bg-[#46604E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3A5141] disabled:opacity-45 dark:bg-[#4C8261] dark:hover:bg-[#599470] cursor-pointer"
+                >
+                  Use Location
+                </button>
+              </div>
+            </div>
+          ) : activeCategory ? (
             /* Uniform Drill-Down Sub-View for Any Selected Category */
             <div className="transition-all duration-200 ease-out">
               <div className="flex items-center gap-2 border-b border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.14)] bg-[#F1F5F2]/90 dark:bg-[#13171A]/90 px-2.5 py-2">
@@ -483,7 +551,86 @@ export function LocationSelect({
             </div>
           )}
         </div>
+      </div>
+    </>
+  ) : null;
+
+  if (modalOnly) {
+    return typeof document !== 'undefined' ? createPortal(panelBody, document.body) : null;
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className={`relative w-full max-w-full min-w-0 space-y-1.5 ${isOpen ? 'z-30' : 'z-10'}`}
+    >
+      {!hideLabel && (
+        <label htmlFor={id} className="block text-sm font-medium text-[#333A42] dark:text-[#C8D6CD]">
+          {label}
+          {required && (
+            <span className="text-[#B8544E] dark:text-[#E08983] ml-0.5" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
       )}
+
+      <div className="relative flex w-full max-w-full min-w-0 items-center">
+        <button
+          id={id}
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={panelId}
+          onClick={() => setIsOpen((prev) => !prev)}
+          className={`w-full max-w-full min-w-0 overflow-hidden min-h-12 flex items-center justify-between gap-2 rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] px-3.5 py-2.5 text-left shadow-2xs transition focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380] cursor-pointer ${
+            allowAny && hasSelection ? 'pr-15' : ''
+          }`}
+        >
+          <span className="min-w-0 flex-1 flex items-center gap-2.5">
+            <LeadingIcon
+              className={`h-4 w-4 shrink-0 ${
+                hasSelection
+                  ? 'text-[#46604E] dark:text-[#88B899]'
+                  : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
+              }`}
+              aria-hidden="true"
+            />
+            <span
+              className={`min-w-0 flex-1 truncate text-left text-sm ${
+                hasSelection
+                  ? 'font-medium text-[#2D3430] dark:text-[#EEF3EF]'
+                  : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
+              }`}
+            >
+              {displayLabel}
+            </span>
+          </span>
+
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-[#5E6B63] dark:text-[#A5B3AA] transition-transform duration-200 ease-out ${
+              isOpen ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {allowAny && hasSelection && (
+          <button
+            type="button"
+            aria-label={`Clear ${label.toLowerCase()}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectChange('');
+              setIsOpen(false);
+            }}
+            className="shrink-0 absolute right-9 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] dark:hover:text-[#EEF3EF] cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {panelBody}
 
       {isCustom && (
         <div className="pt-1 space-y-1">
