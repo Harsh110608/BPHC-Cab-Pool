@@ -10,6 +10,9 @@ interface BotanicalTimePickerProps {
   required?: boolean;
   invalid?: boolean;
   align?: 'left' | 'right';
+  modalOnly?: boolean;
+  onDone?: (time24: string) => void;
+  onDismiss?: () => void;
   onChange: (nextTime24: string) => void;
 }
 
@@ -53,9 +56,12 @@ export function BotanicalTimePicker({
   required = false,
   invalid = false,
   align = 'left',
+  modalOnly = false,
+  onDone,
+  onDismiss,
   onChange,
 }: BotanicalTimePickerProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(modalOnly);
   const [dialMode, setDialMode] = useState<'hour' | 'minute'>('hour');
   const [isDragging, setIsDragging] = useState(false);
 
@@ -84,13 +90,22 @@ export function BotanicalTimePicker({
 
     function handleClickOutside(event: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
+        if (modalOnly) {
+          onDismiss?.();
+        } else {
+          setIsOpen(false);
+        }
       }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setIsOpen(false);
+        event.stopPropagation();
+        if (modalOnly) {
+          onDismiss?.();
+        } else {
+          setIsOpen(false);
+        }
       }
     }
 
@@ -100,13 +115,20 @@ export function BotanicalTimePicker({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen]);
+  }, [isOpen, modalOnly, onDismiss]);
+
+  function closePicker() {
+    setIsOpen(false);
+    onDismiss?.();
+  }
 
   function commitDraft(nextH: number, nextM: number, nextP: 'AM' | 'PM') {
     setDraftHour(nextH);
     setDraftMinute(nextM);
     setDraftPeriod(nextP);
-    onChange(to24hString(nextH, nextM, nextP));
+    if (!modalOnly) {
+      onChange(to24hString(nextH, nextM, nextP));
+    }
   }
 
   function updateDialFromPointer(clientX: number, clientY: number) {
@@ -170,80 +192,90 @@ export function BotanicalTimePicker({
 
   return (
     <div ref={containerRef} className={`relative w-full max-w-full min-w-0 ${isOpen ? 'z-40' : 'z-10'}`}>
-      {label && (
-        <label htmlFor={id} className="block text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA] mb-1">
-          {label}
-          {required && (
-            <span className="text-[#B8544E] dark:text-[#E08983] ml-0.5" aria-hidden="true">
-              *
-            </span>
+      {!modalOnly && (
+        <>
+          {label && (
+            <label htmlFor={id} className="block text-xs font-medium text-[#5E6B63] dark:text-[#A5B3AA] mb-1">
+              {label}
+              {required && (
+                <span className="text-[#B8544E] dark:text-[#E08983] ml-0.5" aria-hidden="true">
+                  *
+                </span>
+              )}
+            </label>
           )}
-        </label>
-      )}
 
-      <div className="relative flex w-full max-w-full min-w-0 items-center">
-        <button
-          id={id}
-          type="button"
-          aria-expanded={isOpen}
-          aria-controls={panelId}
-          aria-invalid={invalid || undefined}
-          onClick={() => (isOpen ? setIsOpen(false) : openPopover())}
-          className={`w-full max-w-full min-w-0 overflow-hidden min-h-11.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm shadow-2xs transition cursor-pointer ${
-            invalid
-              ? 'border-[#B8544E] dark:border-[#E08983] bg-[#F8F7F4] dark:bg-[#222926]'
-              : 'border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380]'
-          } ${allowClear && hasValue ? 'pr-9' : ''}`}
-        >
-          <span className="min-w-0 flex-1 flex items-center gap-2">
-            <Clock
-              className={`h-4 w-4 shrink-0 ${
-                hasValue ? 'text-[#46604E] dark:text-[#88B899]' : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
-              }`}
-              aria-hidden="true"
-            />
-            <span
-              className={`min-w-0 flex-1 truncate tabular-nums ${
-                hasValue
-                  ? 'font-medium text-[#2D3430] dark:text-[#EEF3EF]'
-                  : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
-              }`}
+          <div className="relative flex w-full max-w-full min-w-0 items-center">
+            <button
+              id={id}
+              type="button"
+              aria-expanded={isOpen}
+              aria-controls={panelId}
+              aria-invalid={invalid || undefined}
+              onClick={() => (isOpen ? setIsOpen(false) : openPopover())}
+              className={`w-full max-w-full min-w-0 overflow-hidden min-h-11.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm shadow-2xs transition cursor-pointer ${
+                invalid
+                  ? 'border-[#B8544E] dark:border-[#E08983] bg-[#F8F7F4] dark:bg-[#222926]'
+                  : 'border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] dark:border-[rgba(169,201,179,0.2)] dark:bg-[#222926] focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:focus:border-[#6BA380]'
+              } ${allowClear && hasValue ? 'pr-9' : ''}`}
             >
-              {displayValue}
-            </span>
-          </span>
-        </button>
+              <span className="min-w-0 flex-1 flex items-center gap-2">
+                <Clock
+                  className={`h-4 w-4 shrink-0 ${
+                    hasValue ? 'text-[#46604E] dark:text-[#88B899]' : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span
+                  className={`min-w-0 flex-1 truncate tabular-nums ${
+                    hasValue
+                      ? 'font-medium text-[#2D3430] dark:text-[#EEF3EF]'
+                      : 'text-[#5E6B63]/75 dark:text-[#9BA8A0]'
+                  }`}
+                >
+                  {displayValue}
+                </span>
+              </span>
+            </button>
 
-        {allowClear && hasValue && (
-          <button
-            type="button"
-            aria-label="Clear time"
-            onClick={(e) => {
-              e.stopPropagation();
-              onChange('');
-              setIsOpen(false);
-            }}
-            className="shrink-0 absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] dark:hover:text-[#EEF3EF] cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        )}
-      </div>
+            {allowClear && hasValue && (
+              <button
+                type="button"
+                aria-label="Clear time"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange('');
+                  setIsOpen(false);
+                }}
+                className="shrink-0 absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 inline-flex items-center justify-center rounded-lg text-[#5E6B63] hover:bg-[#E1ECE4] hover:text-[#2D3430] dark:text-[#A5B3AA] dark:hover:bg-[#2A332F] dark:hover:text-[#EEF3EF] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </>
+      )}
 
       {isOpen && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-[#2D3430]/25 dark:bg-black/55 backdrop-blur-[2px] sm:hidden"
-            onClick={() => setIsOpen(false)}
+            className={`fixed inset-0 bg-[#2D3430]/35 dark:bg-black/65 backdrop-blur-[2px] ${
+              modalOnly ? 'z-[70]' : 'z-40 sm:hidden'
+            }`}
+            onClick={closePicker}
             aria-hidden="true"
           />
           <div
             id={panelId}
             role="dialog"
             aria-label="Choose time (12-hour analog clock)"
-            className={`fixed inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-w-[300px] sm:max-w-none sm:w-[292px] sm:mx-0 sm:absolute sm:inset-x-auto sm:top-full sm:translate-y-0 sm:mt-1.5 ${
-              align === 'right' ? 'sm:right-0' : 'sm:left-0'
-            } z-50 rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-4 shadow-[0_18px_40px_-12px_rgba(45,52,48,0.24)] dark:border-[rgba(169,201,179,0.22)] dark:bg-[#181D20] dark:shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)] transition-all duration-200 ease-out`}
+            className={
+              modalOnly
+                ? 'fixed inset-x-4 top-1/2 -translate-y-1/2 mx-auto w-[calc(100%-2rem)] max-w-[300px] z-[71] rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-4 shadow-[0_24px_56px_-12px_rgba(0,0,0,0.45)] dark:border-[#5CE1B8]/30 dark:bg-[#181D20] dark:shadow-[0_24px_56px_-12px_rgba(0,0,0,0.8)] transition-all duration-200 ease-out'
+                : `fixed inset-x-4 top-1/2 -translate-y-1/2 mx-auto max-w-[300px] sm:max-w-none sm:w-[292px] sm:mx-0 sm:absolute sm:inset-x-auto sm:top-full sm:translate-y-0 sm:mt-1.5 ${
+                    align === 'right' ? 'sm:right-0' : 'sm:left-0'
+                  } z-50 rounded-2xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] p-4 shadow-[0_18px_40px_-12px_rgba(45,52,48,0.24)] dark:border-[rgba(169,201,179,0.22)] dark:bg-[#181D20] dark:shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)] transition-all duration-200 ease-out`
+            }
           >
             {/* Top Digital HH : MM Display */}
             <div className="flex flex-col items-center pb-3 mb-3 border-b border-[rgba(71,95,78,0.12)] dark:border-[rgba(169,201,179,0.12)]">
@@ -400,18 +432,26 @@ export function BotanicalTimePicker({
               <button
                 type="button"
                 onClick={() => {
-                  onChange('');
-                  setIsOpen(false);
+                  if (modalOnly) {
+                    closePicker();
+                  } else {
+                    onChange('');
+                    setIsOpen(false);
+                  }
                 }}
                 className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#B8544E] hover:bg-[#F9EBE9] dark:text-[#E08983] dark:hover:bg-[#E08983]/15 cursor-pointer"
               >
-                Clear
+                {modalOnly ? 'Cancel' : 'Clear'}
               </button>
 
               <button
                 type="button"
                 onClick={() => {
-                  onChange(to24hString(draftHour, draftMinute, draftPeriod));
+                  const chosen = to24hString(draftHour, draftMinute, draftPeriod);
+                  onChange(chosen);
+                  if (modalOnly) {
+                    onDone?.(chosen);
+                  }
                   setIsOpen(false);
                 }}
                 className="rounded-lg bg-[#46604E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#3A5141] dark:bg-[#4E745B] dark:text-[#EEF3EF] dark:hover:bg-[#3F6E51] cursor-pointer"

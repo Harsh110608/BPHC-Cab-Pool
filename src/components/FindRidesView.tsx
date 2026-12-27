@@ -33,6 +33,7 @@ import {
   getIstDayBoundsIso,
   getMaxIstDateString,
   getTodayIstDateString,
+  isRideExpired,
   istDateTimeToIso,
 } from '../lib/time';
 import type { Database } from '../types/database';
@@ -48,6 +49,7 @@ type RideRequestRow = Database['public']['Tables']['ride_requests']['Row'];
 
 interface FindRidesViewProps {
   profile: ProfileRow;
+  wakeRefreshTick?: number;
   onPostRideClick: () => void;
   onManageMyRidesClick: () => void;
   onOpenChat: (target: ActiveChatTarget) => void;
@@ -56,6 +58,7 @@ interface FindRidesViewProps {
 
 export function FindRidesView({
   profile,
+  wakeRefreshTick = 0,
   onPostRideClick,
   onManageMyRidesClick,
   onOpenChat,
@@ -105,8 +108,8 @@ export function FindRidesView({
   const exclusiveGenderOption = profile.gender === 'female' ? 'Female Only' : 'Male Only';
 
   const fetchRides = useCallback(
-    async (active: RideFiltersState, pageIndex: number) => {
-      setLoading(true);
+    async (active: RideFiltersState, pageIndex: number, silent = false) => {
+      if (!silent) setLoading(true);
       setFetchError(null);
 
       try {
@@ -160,7 +163,9 @@ export function FindRidesView({
           throw searchRes.error;
         }
 
-        let rows = searchRes.data ?? [];
+        let rows = (searchRes.data ?? []).filter(
+          (r) => !isRideExpired(r.departure_time, r.flexibility_mins)
+        );
         if (targetMs !== null && active.sortMode === 'soonest') {
           rows = [...rows].sort(
             (a, b) =>
@@ -207,6 +212,12 @@ export function FindRidesView({
   useEffect(() => {
     void fetchRides(appliedFilters, page);
   }, [appliedFilters, page, fetchRides]);
+
+  useEffect(() => {
+    if (wakeRefreshTick > 0) {
+      void fetchRides(appliedFilters, page, true);
+    }
+  }, [wakeRefreshTick, appliedFilters, page, fetchRides]);
 
   useEffect(() => {
     return () => {

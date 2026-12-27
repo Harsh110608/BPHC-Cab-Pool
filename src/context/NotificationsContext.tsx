@@ -210,43 +210,85 @@ export function NotificationsProvider({
   useEffect(() => {
     void refreshNotifications();
 
-    const channel = supabase
-      .channel(`user-notifications-${userId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'notifications',
-          filter: `user_id=eq.${userId}`,
-        },
-        () => {
-          void refreshNotifications();
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'ride_messages',
-        },
-        (payload) => {
-          const inserted = payload.new as { sender_id?: string; request_id?: string };
-          if (
-            inserted.sender_id !== userId &&
-            inserted.request_id !== activeChatReqIdRef.current
-          ) {
-            void refreshUnreadChats();
-          }
-        }
-      )
-      .subscribe();
+    let disposed = false;
+    let activeChannel: ReturnType<typeof supabase.channel> | null = null;
+    let lastStatus = 'INITIAL';
+    let hiddenAtMs: number | null = null;
 
-    const handleFocus = () => {
+    const mountChannel = () => {
+      if (disposed) return;
+      if (activeChannel) {
+        void supabase.removeChannel(activeChannel);
+        activeChannel = null;
+      }
+
+      activeChannel = supabase
+        .channel(`user-notifications-${userId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${userId}`,
+          },
+          () => {
+            void refreshNotifications();
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'ride_messages',
+          },
+          (payload) => {
+            const inserted = payload.new as { sender_id?: string; request_id?: string };
+            if (
+              inserted.sender_id !== userId &&
+              inserted.request_id !== activeChatReqIdRef.current
+            ) {
+              void refreshUnreadChats();
+            }
+          }
+        )
+        .subscribe((status) => {
+          lastStatus = status;
+        });
+    };
+
+    mountChannel();
+
+    const recoverAndRefetch = () => {
+      if (
+        lastStatus === 'TIMED_OUT' ||
+        lastStatus === 'CHANNEL_ERROR' ||
+        lastStatus === 'CLOSED'
+      ) {
+        mountChannel();
+      }
       void refreshNotifications();
     };
-    window.addEventListener('focus', handleFocus);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtMs = Date.now();
+        return;
+      }
+      const awayMs = hiddenAtMs ? Date.now() - hiddenAtMs : 0;
+      hiddenAtMs = null;
+      if (awayMs > 60_000 || lastStatus !== 'SUBSCRIBED') {
+        recoverAndRefetch();
+      }
+    };
+
+    const handleOnline = () => {
+      recoverAndRefetch();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', handleOnline);
 
     // Periodic expiry prune every 60s on client while app stays open
     const expiryTimer = window.setInterval(() => {
@@ -254,9 +296,13 @@ export function NotificationsProvider({
     }, 60_000);
 
     return () => {
-      window.removeEventListener('focus', handleFocus);
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', handleOnline);
       window.clearInterval(expiryTimer);
-      void supabase.removeChannel(channel);
+      if (activeChannel) {
+        void supabase.removeChannel(activeChannel);
+      }
     };
   }, [userId, refreshNotifications, refreshUnreadChats]);
 

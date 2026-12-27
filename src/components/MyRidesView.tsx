@@ -43,6 +43,7 @@ interface OutgoingRequestWithRide extends RideRequestRow {
 
 interface MyRidesViewProps {
   currentUserId: string;
+  wakeRefreshTick?: number;
   onPostRideClick: () => void;
   onOpenChat: (target: ActiveChatTarget) => void;
   onRequestsUpdated: () => void;
@@ -51,6 +52,7 @@ interface MyRidesViewProps {
 
 export function MyRidesView({
   currentUserId,
+  wakeRefreshTick = 0,
   onPostRideClick,
   onOpenChat,
   onRequestsUpdated,
@@ -83,8 +85,8 @@ export function MyRidesView({
   const [deleting, setDeleting] = useState(false);
   const deleteDialogRef = useRef<HTMLDialogElement>(null);
 
-  const loadMyRides = useCallback(async () => {
-    setLoading(true);
+  const loadMyRides = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
 
     const [ridesRes, outgoingRes] = await Promise.all([
@@ -136,6 +138,12 @@ export function MyRidesView({
   useEffect(() => {
     void loadMyRides();
   }, [loadMyRides]);
+
+  useEffect(() => {
+    if (wakeRefreshTick > 0) {
+      void loadMyRides(true);
+    }
+  }, [wakeRefreshTick, loadMyRides]);
 
   useEffect(() => {
     return () => {
@@ -229,7 +237,7 @@ export function MyRidesView({
 
   async function handleConfirmAccept(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!acceptTarget) return;
+    if (!acceptTarget || confirmingAccept) return;
 
     const { request, ride } = acceptTarget;
     setConfirmingAccept(true);
@@ -279,6 +287,7 @@ export function MyRidesView({
   }
 
   async function handleDeclineRequest(request: RideRequestRow) {
+    if (processingReqId) return;
     setProcessingReqId(request.id);
     setError(null);
 
@@ -304,6 +313,7 @@ export function MyRidesView({
   }
 
   async function handleWithdrawOutgoing(req: OutgoingRequestWithRide) {
+    if (processingReqId) return;
     setProcessingReqId(req.id);
     const { error: delError } = await supabase
       .from('ride_requests')
@@ -327,7 +337,7 @@ export function MyRidesView({
   }
 
   async function confirmDeleteRide() {
-    if (!pendingDeleteRide) return;
+    if (!pendingDeleteRide || deleting) return;
     setDeleting(true);
     setError(null);
 

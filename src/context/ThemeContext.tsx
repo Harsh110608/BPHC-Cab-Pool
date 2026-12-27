@@ -14,6 +14,7 @@ interface ThemeContextValue {
   theme: ThemeMode;
   isDark: boolean;
   toggleTheme: () => void;
+  setThemeMode: (mode: ThemeMode) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -57,8 +58,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }
 
+  function setThemeMode(mode: ThemeMode) {
+    setTheme(mode);
+  }
+
   return (
-    <ThemeContext.Provider value={{ theme, isDark: theme === 'dark', toggleTheme }}>
+    <ThemeContext.Provider value={{ theme, isDark: theme === 'dark', toggleTheme, setThemeMode }}>
       {children}
     </ThemeContext.Provider>
   );

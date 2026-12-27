@@ -80,9 +80,12 @@ function AppShell() {
   const { clearFilters } = useRideFilters();
 
   const [session, setSession] = useState<Session | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [isAuthBootstrapping, setIsAuthBootstrapping] = useState(true);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [wakeRefreshTick, setWakeRefreshTick] = useState(0);
+  const sessionUserIdRef = useRef<string | null>(null);
+  const profileLoadedForRef = useRef<string | null>(null);
 
   const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(() =>
     readOAuthErrorFromUrl()
@@ -190,85 +193,180 @@ function AppShell() {
   }, []);
 
   const loadProfile = useCallback(
-    async (userId: string) => {
-      setProfileLoading(true);
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
+    async (userId: string, silent = false) => {
+      if (!silent) setProfileLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('user_id', userId)
+          .maybeSingle();
 
-      if (!error) {
-        setProfile(data ?? null);
-        if (data) {
-          void refreshInboxCount(userId);
-          void refreshAdminBugState();
+        if (!error) {
+          profileLoadedForRef.current = userId;
+          setProfile(data ?? null);
+          if (data) {
+            void refreshInboxCount(userId);
+            void refreshAdminBugState();
+          }
         }
+      } finally {
+        if (!silent) setProfileLoading(false);
       }
-      setProfileLoading(false);
     },
     [refreshInboxCount, refreshAdminBugState]
   );
 
   useEffect(() => {
     let active = true;
+    let bootSettled = false;
 
-    async function handleSession(nextSession: Session | null) {
+    const finishBoot = () => {
+      if (!bootSettled && active) {
+        bootSettled = true;
+        setIsAuthBootstrapping(false);
+      }
+    };
+
+    // 6000ms safety timeout so dead hostel Wi-Fi never traps users on splash loader
+    const bootTimeoutId = window.setTimeout(finishBoot, 6000);
+
+    function clearUserUiState() {
+      const prevUid = sessionUserIdRef.current;
+      if (prevUid) {
+        try {
+          localStorage.removeItem(`bphc_cab_jarvis_chat_seen_${prevUid}`);
+        } catch {
+          // Ignore storage failures
+        }
+      }
+      sessionUserIdRef.current = null;
+      profileLoadedForRef.current = null;
+      clearStoredFilters();
+      clearFilters();
+      setSession(null);
+      setProfile(null);
+      setActiveChat(null);
+      setPendingInboxCount(0);
+      setIsBugAdmin(false);
+      setOpenBugCount(0);
+      setOpenSuggestionCount(0);
+      setActiveTab('find');
+    }
+
+    async function handleSession(nextSession: Session | null, event?: string) {
       if (!active) return;
 
       if (nextSession && (nextSession.user.is_anonymous || !isCampusEmail(nextSession.user.email))) {
         await supabase.auth.signOut();
         if (!active) return;
-        clearFilters();
-        setSession(null);
-        setProfile(null);
-        setPendingInboxCount(0);
+        clearUserUiState();
         setAccessDeniedMessage(
           'Only @hyderabad.bits-pilani.ac.in Google accounts are permitted. You have been signed out.'
         );
+        finishBoot();
         return;
       }
 
-      setSession(nextSession);
-      if (nextSession) {
-        await loadProfile(nextSession.user.id);
-      } else {
-        setProfile(null);
-        setPendingInboxCount(0);
+      if (!nextSession) {
+        if (event === 'SIGNED_OUT' || !sessionUserIdRef.current) {
+          clearUserUiState();
+        }
+        finishBoot();
+        return;
       }
+
+      sessionUserIdRef.current = nextSession.user.id;
+      setSession(nextSession);
+
+      // Never unmount/blank UI or re-trigger loading spinner on TOKEN_REFRESHED
+      if (event === 'TOKEN_REFRESHED' && profileLoadedForRef.current === nextSession.user.id) {
+        finishBoot();
+        return;
+      }
+
+      await loadProfile(
+        nextSession.user.id,
+        profileLoadedForRef.current === nextSession.user.id
+      );
+      finishBoot();
     }
 
     supabase.auth
       .getSession()
       .then(({ data }) => handleSession(data.session))
+      .catch(() => {
+        finishBoot();
+      })
       .finally(() => {
-        if (active) setAuthReady(true);
+        window.clearTimeout(bootTimeoutId);
+        finishBoot();
       });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (event === 'SIGNED_OUT') {
-        clearStoredFilters();
-        clearFilters();
-        setProfile(null);
-        setActiveChat(null);
-        setPendingInboxCount(0);
-        setActiveTab('find');
-      } else if (event === 'SIGNED_IN') {
+        clearUserUiState();
+        return;
+      }
+      if (event === 'SIGNED_IN') {
         const tabParam = new URLSearchParams(window.location.search).get('tab');
         if (!tabParam) {
           setActiveTab('find');
         }
       }
-      void handleSession(nextSession);
+      void handleSession(nextSession, event);
     });
 
     return () => {
       active = false;
+      window.clearTimeout(bootTimeoutId);
       subscription.unsubscribe();
     };
   }, [clearFilters, loadProfile]);
+
+  // Silent session + data wake refresh when returning after >60s idle or coming back online
+  useEffect(() => {
+    let hiddenAtMs: number | null = null;
+    let lastWakeMs = 0;
+
+    const triggerWakeRefresh = () => {
+      const now = Date.now();
+      if (now - lastWakeMs < 5000) return;
+      lastWakeMs = now;
+
+      void (async () => {
+        const { data } = await supabase.auth.getSession();
+        const uid = data.session?.user?.id;
+        if (uid && isCampusEmail(data.session?.user?.email)) {
+          sessionUserIdRef.current = uid;
+          setSession(data.session);
+          void refreshInboxCount(uid);
+          setWakeRefreshTick((t) => t + 1);
+        }
+      })();
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtMs = Date.now();
+        return;
+      }
+      const awayMs = hiddenAtMs ? Date.now() - hiddenAtMs : 0;
+      hiddenAtMs = null;
+      if (awayMs > 60_000) {
+        triggerWakeRefresh();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', triggerWakeRefresh);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', triggerWakeRefresh);
+    };
+  }, [refreshInboxCount]);
 
   useEffect(() => {
     if (!session || !profile) return;
@@ -312,6 +410,16 @@ function AppShell() {
   }, [session, profile, activeTab]);
 
   async function handleSignOut() {
+    const uid = sessionUserIdRef.current;
+    if (uid) {
+      try {
+        localStorage.removeItem(`bphc_cab_jarvis_chat_seen_${uid}`);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+    sessionUserIdRef.current = null;
+    profileLoadedForRef.current = null;
     clearStoredFilters();
     clearFilters();
     setActiveChat(null);
@@ -330,10 +438,11 @@ function AppShell() {
     setActiveTab('find');
   }
 
-  if (!authReady || (session && profileLoading && !profile)) {
+  if (isAuthBootstrapping || (session && profileLoading && !profile)) {
     return (
-      <div className="min-h-dvh flex items-center justify-center p-4">
-        <div className="rounded-2xl bg-[#F8F7F4] dark:bg-[#181D20] border border-[rgba(71,95,78,0.14)] dark:border-[rgba(169,201,179,0.16)] px-5 py-3 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)]">
+      <div className="min-h-screen supports-[height:100dvh]:min-h-dvh flex items-center justify-center p-4 bg-[#EBF2EC] dark:bg-[#0D1210]">
+        <div className="rounded-2xl bg-[#F8F7F4] dark:bg-[#181D20] border border-[rgba(71,95,78,0.14)] dark:border-[rgba(169,201,179,0.16)] px-5 py-3.5 shadow-[0_8px_24px_-8px_rgba(45,52,48,0.08)] flex items-center gap-2.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#46604E] dark:bg-[#88B899] animate-pulse" aria-hidden="true" />
           <p className="text-sm font-medium text-[#5E6B63] dark:text-[#A5B3AA]">
             Loading your campus session...
           </p>
@@ -438,6 +547,7 @@ function AppShell() {
               <FindRidesView
                 key={feedRefreshKey}
                 profile={profile}
+                wakeRefreshTick={wakeRefreshTick}
                 onPostRideClick={() => setActiveTab('post')}
                 onManageMyRidesClick={() => setActiveTab('my-rides')}
                 onOpenChat={setActiveChat}
@@ -462,6 +572,7 @@ function AppShell() {
             {activeTab === 'my-rides' && (
               <MyRidesView
                 currentUserId={profile.user_id}
+                wakeRefreshTick={wakeRefreshTick}
                 onPostRideClick={() => setActiveTab('post')}
                 onOpenChat={setActiveChat}
                 onRequestsUpdated={() => void refreshInboxCount(profile.user_id)}

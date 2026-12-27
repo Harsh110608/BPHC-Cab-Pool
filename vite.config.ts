@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: 'script',
       includeAssets: [
         'apple-touch-icon.png',
@@ -55,8 +55,8 @@ export default defineConfig({
       workbox: {
         importScripts: ['push-sw.js'],
         cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        skipWaiting: true,
+        clientsClaim: false,
+        skipWaiting: false,
         navigateFallback: '/BPHC-Cab-Pool/index.html',
         // Never intercept Google/Supabase OAuth callback parameters (?code= / ?error= / ?state=)
         navigateFallbackDenylist: [/[?&](?:code|error|error_description|state)=/],

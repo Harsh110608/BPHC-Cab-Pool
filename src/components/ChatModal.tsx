@@ -42,6 +42,7 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
+  const sendingMsgRef = useRef(false);
 
   const mergeServerMessages = useCallback((incoming: MessageRow[]) => {
     setMessages((prev) => {
@@ -100,42 +101,82 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
     setSendError(null);
     void fetchMessages(requestId, true);
 
-    const channel = supabase
-      .channel(`ride-chat-${requestId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'ride_messages',
-          filter: `request_id=eq.${requestId}`,
-        },
-        (payload) => {
-          const inserted = payload.new as MessageRow;
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === inserted.id)) return prev;
-            // Remove matching optimistic message from same sender if just confirmed
-            const withoutMatchedOptimistic = prev.filter(
-              (m) =>
-                !(
-                  m.pending &&
-                  m.sender_id === inserted.sender_id &&
-                  m.message === inserted.message
-                )
-            );
-            return [...withoutMatchedOptimistic, inserted];
-          });
-        }
-      )
-      .subscribe();
+    let disposed = false;
+    let activeChannel: ReturnType<typeof supabase.channel> | null = null;
+    let lastStatus = 'INITIAL';
+
+    const mountChannel = () => {
+      if (disposed) return;
+      if (activeChannel) {
+        void supabase.removeChannel(activeChannel);
+        activeChannel = null;
+      }
+
+      activeChannel = supabase
+        .channel(`ride-chat-${requestId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'ride_messages',
+            filter: `request_id=eq.${requestId}`,
+          },
+          (payload) => {
+            const inserted = payload.new as MessageRow;
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === inserted.id)) return prev;
+              const withoutMatchedOptimistic = prev.filter(
+                (m) =>
+                  !(
+                    m.pending &&
+                    m.sender_id === inserted.sender_id &&
+                    m.message === inserted.message
+                  )
+              );
+              return [...withoutMatchedOptimistic, inserted];
+            });
+          }
+        )
+        .subscribe((status) => {
+          lastStatus = status;
+        });
+    };
+
+    mountChannel();
+
+    const recoverChat = () => {
+      if (
+        lastStatus === 'TIMED_OUT' ||
+        lastStatus === 'CHANNEL_ERROR' ||
+        lastStatus === 'CLOSED'
+      ) {
+        mountChannel();
+      }
+      void fetchMessages(requestId, false);
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        recoverChat();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', recoverChat);
 
     const pollInterval = window.setInterval(() => {
       void fetchMessages(requestId, false);
     }, 5000);
 
     return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', recoverChat);
       window.clearInterval(pollInterval);
-      void supabase.removeChannel(channel);
+      if (activeChannel) {
+        void supabase.removeChannel(activeChannel);
+      }
     };
   }, [chatTarget, fetchMessages]);
 
@@ -154,9 +195,10 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
   }
 
   async function submitMessage() {
-    if (!chatTarget) return;
+    if (!chatTarget || sendingMsgRef.current) return;
     const trimmed = draft.trim();
     if (!trimmed) return;
+    sendingMsgRef.current = true;
 
     const textToSend = trimmed.slice(0, 500);
     const tempId = `opt-${crypto.randomUUID()}`;
@@ -184,6 +226,8 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
       })
       .select()
       .single();
+
+    sendingMsgRef.current = false;
 
     if (error || !data) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
@@ -216,7 +260,7 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
       ref={dialogRef}
       aria-labelledby="chat-modal-title"
       onClose={handleDialogClose}
-      className="m-auto w-[calc(100%-1rem)] max-w-lg h-[86dvh] sm:h-[640px] rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#EFF4F0] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF] p-0 shadow-2xl overflow-hidden"
+      className="m-auto w-[calc(100%-1rem)] max-w-lg h-[86vh] supports-[height:100dvh]:h-[86dvh] sm:h-[640px] rounded-3xl border border-[rgba(71,95,78,0.16)] bg-[#EFF4F0] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#181D20] dark:text-[#EEF3EF] p-0 shadow-2xl overflow-hidden"
     >
       {chatTarget && (
         <div className="flex h-full flex-col">

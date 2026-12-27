@@ -8,6 +8,13 @@ import {
   type ReactNode,
 } from 'react';
 import { Bell, BellOff, PlusSquare, Share, Smartphone, X } from 'lucide-react';
+import {
+  getSafeNotificationPermission,
+  isEmbeddedWebView,
+  isIosDevice,
+  isStandaloneMode,
+  supportsBrowserPush,
+} from '../lib/device';
 import { supabase } from '../lib/supabase';
 
 export type PushAlertStatus = 'enabled' | 'prompt' | 'blocked' | 'unsupported';
@@ -19,6 +26,22 @@ export type PushActivationOutcome =
   | 'cancelled'
   | 'error';
 
+export type PushDiagnosticCode =
+  | 'webview'
+  | 'ios_not_installed'
+  | 'unsupported'
+  | 'denied'
+  | 'default'
+  | 'granted_active'
+  | 'granted_needs_resync';
+
+export interface PushDiagnosticResult {
+  code: PushDiagnosticCode;
+  permission: NotificationPermission | 'unsupported';
+  hasSubscription: boolean;
+  hasDbRecord: boolean;
+}
+
 interface PushAlertsContextValue {
   status: PushAlertStatus;
   isIos: boolean;
@@ -28,6 +51,8 @@ interface PushAlertsContextValue {
   dismissBanner: () => void;
   handleAlertAction: () => Promise<void>;
   enableAlertsDirectly: (opts?: { showIosGuideModal?: boolean }) => Promise<PushActivationOutcome>;
+  resyncAlertsDirectly: () => Promise<PushActivationOutcome>;
+  getPushDiagnostics: () => Promise<PushDiagnosticResult>;
   triggerContextualAlertPrompt: () => void;
   cleanupOnSignOut: () => Promise<void>;
 }
@@ -48,32 +73,6 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return outputArray;
 }
 
-function isIosDevice(): boolean {
-  if (typeof window === 'undefined') return false;
-  const ua = window.navigator.userAgent;
-  const appleMobile = /iPad|iPhone|iPod/i.test(ua);
-  const ipadDesktopMode =
-    window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1;
-  return appleMobile || ipadDesktopMode;
-}
-
-function isStandaloneMode(): boolean {
-  if (typeof window === 'undefined') return false;
-  const mediaStandalone = window.matchMedia('(display-mode: standalone)').matches;
-  const safariStandalone =
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return mediaStandalone || safariStandalone;
-}
-
-function supportsBrowserPush(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    'serviceWorker' in navigator &&
-    'Notification' in window &&
-    'PushManager' in window
-  );
-}
-
 interface PushAlertsProviderProps {
   userId: string | null;
   onStatusToast: (msg: string) => void;
@@ -92,7 +91,7 @@ export function PushAlertsProvider({
     if (typeof window === 'undefined') return 'unsupported';
     if (isIosDevice() && !isStandaloneMode()) return 'prompt';
     if (!supportsBrowserPush()) return 'unsupported';
-    if (Notification.permission === 'denied') return 'blocked';
+    if (getSafeNotificationPermission() === 'denied') return 'blocked';
     return 'prompt';
   });
   const [busy, setBusy] = useState(false);
@@ -132,12 +131,13 @@ export function PushAlertsProvider({
       return;
     }
 
-    if (Notification.permission === 'denied') {
+    const perm = getSafeNotificationPermission();
+    if (perm === 'denied') {
       setStatus('blocked');
       return;
     }
 
-    if (Notification.permission !== 'granted') {
+    if (perm !== 'granted') {
       setStatus('prompt');
       return;
     }
@@ -264,7 +264,7 @@ export function PushAlertsProvider({
         return 'unsupported';
       }
 
-      if (Notification.permission === 'denied') {
+      if (getSafeNotificationPermission() === 'denied') {
         setStatus('blocked');
         setOnboardingPromptOpen(false);
         setHelpMode('blocked');
@@ -284,7 +284,10 @@ export function PushAlertsProvider({
       setBusy(true);
       try {
         // Request permission strictly inside explicit click handler (iOS Safari compliant)
-        const permission = await Notification.requestPermission();
+        const permission =
+          typeof Notification !== 'undefined'
+            ? await Notification.requestPermission()
+            : 'denied';
         if (permission === 'denied') {
           setStatus('blocked');
           setOnboardingPromptOpen(false);
@@ -392,6 +395,80 @@ export function PushAlertsProvider({
     [userId, status, subscribeThisDevice]
   );
 
+  const resyncAlertsDirectly = useCallback(async (): Promise<PushActivationOutcome> => {
+    if (!userId) return 'error';
+    if (!supportsBrowserPush()) {
+      setStatus('unsupported');
+      return 'unsupported';
+    }
+    return subscribeThisDevice({ showIosGuideModal: false });
+  }, [userId, subscribeThisDevice]);
+
+  const getPushDiagnostics = useCallback(async (): Promise<PushDiagnosticResult> => {
+    if (isEmbeddedWebView()) {
+      return {
+        code: 'webview',
+        permission: 'unsupported',
+        hasSubscription: false,
+        hasDbRecord: false,
+      };
+    }
+
+    if (isIos && !isStandalone) {
+      return {
+        code: 'ios_not_installed',
+        permission: getSafeNotificationPermission(),
+        hasSubscription: false,
+        hasDbRecord: false,
+      };
+    }
+
+    if (!supportsBrowserPush()) {
+      return {
+        code: 'unsupported',
+        permission: 'unsupported',
+        hasSubscription: false,
+        hasDbRecord: false,
+      };
+    }
+
+    const permission = getSafeNotificationPermission();
+    if (permission === 'denied') {
+      return { code: 'denied', permission, hasSubscription: false, hasDbRecord: false };
+    }
+    if (permission !== 'granted') {
+      return { code: 'default', permission, hasSubscription: false, hasDbRecord: false };
+    }
+
+    try {
+      const registration = await navigator.serviceWorker.getRegistration('/BPHC-Cab-Pool/');
+      const sub = await registration?.pushManager.getSubscription();
+      const hasSubscription = Boolean(sub?.endpoint);
+      let hasDbRecord = false;
+      if (hasSubscription && userId && sub?.endpoint) {
+        const { data } = await supabase
+          .from('push_subscriptions')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('endpoint', sub.endpoint)
+          .maybeSingle();
+        hasDbRecord = Boolean(data?.id);
+      }
+
+      if (hasSubscription && hasDbRecord) {
+        return { code: 'granted_active', permission, hasSubscription: true, hasDbRecord: true };
+      }
+      return { code: 'granted_needs_resync', permission, hasSubscription, hasDbRecord };
+    } catch {
+      return {
+        code: 'granted_needs_resync',
+        permission,
+        hasSubscription: false,
+        hasDbRecord: false,
+      };
+    }
+  }, [isIos, isStandalone, userId]);
+
   return (
     <PushAlertsContext.Provider
       value={{
@@ -403,6 +480,8 @@ export function PushAlertsProvider({
         dismissBanner,
         handleAlertAction,
         enableAlertsDirectly,
+        resyncAlertsDirectly,
+        getPushDiagnostics,
         triggerContextualAlertPrompt,
         cleanupOnSignOut,
       }}

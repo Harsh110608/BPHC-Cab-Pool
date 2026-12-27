@@ -8,6 +8,7 @@ export interface GoogleIdConfiguration {
   client_id: string;
   callback: (response: GoogleCredentialResponse) => void;
   nonce?: string;
+  hd?: string;
   auto_select?: boolean;
   cancel_on_tap_outside?: boolean;
   ux_mode?: 'popup' | 'redirect';

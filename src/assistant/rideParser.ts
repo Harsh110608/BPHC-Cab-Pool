@@ -29,31 +29,31 @@ export interface ParsedRideFields {
 
 const LOCATION_ALIASES: Array<{ aliases: string[]; value: string }> = [
   {
-    aliases: ['bphc campus main gate', 'bphc main gate', 'main gate', 'bphc', 'campus gate', 'campus', 'bits campus', 'bits hyderabad', 'bits'],
+    aliases: ['bphc campus main gate', 'bphc main gate', 'main gate', 'bphc', 'bitsh', 'campus gate', 'campus', 'bits campus', 'bits hyderabad', 'bits', 'hostel', 'college', 'clg'],
     value: 'BPHC Campus (Main Gate)',
   },
   {
-    aliases: ['rgia airport', 'shamshabad airport', 'hyderabad airport', 'hyd airport', 'rgia', 'airport', 'rajiv gandhi'],
+    aliases: ['rgia airport', 'shamshabad airport', 'hyderabad airport', 'hyd airport', 'rgia', 'shmb', 'airport', 'rajiv gandhi'],
     value: 'RGIA Airport (Shamshabad)',
   },
   {
-    aliases: ['secunderabad railway station', 'secunderabad station', 'secunderabad', 'secunderbad', 'secbad', 'sc station', 'sc'],
+    aliases: ['secunderabad railway station', 'secunderabad station', 'secunderabad junction', 'secunderabad', 'secunderbad', 'secundrabad', 'secunderabed', 'sec bad jn', 'sec bad', 'secbad jn', 'secbad', 'secbd', 'sec bd', 'scbd', 'sc junction', 'sc jn', 'sc station', 'sc'],
     value: 'Secunderabad Railway Station (SC)',
   },
   {
-    aliases: ['kacheguda railway station', 'kacheguda', 'kachiguda', 'kcg'],
+    aliases: ['kacheguda railway station', 'kacheguda station', 'kacheguda', 'kachiguda', 'kcg jn', 'kcg station', 'kchg', 'kcg'],
     value: 'Kacheguda Railway Station (KCG)',
   },
   {
-    aliases: ['nampally', 'hyderabad deccan', 'deccan station', 'hyb', 'hyd'],
+    aliases: ['nampally', 'hyderabad deccan', 'hyd deccan', 'deccan station', 'deccan', 'hyb', 'hyd'],
     value: 'Nampally / Hyderabad Deccan (HYB)',
   },
   {
-    aliases: ['cherlapally', 'charlapalli', 'chz'],
+    aliases: ['cherlapally', 'charlapalli', 'cherla', 'chz'],
     value: 'Cherlapally Railway Station (CHZ)',
   },
   {
-    aliases: ['lingampally', 'lpi'],
+    aliases: ['lingampally', 'lingampalli', 'lpi'],
     value: 'Lingampally Railway Station (LPI)',
   },
   {
@@ -322,31 +322,51 @@ const MAX_PARSER_INPUT_CHARS = 400;
 function extractRoutePairLinear(safeText: string): { left?: string; right?: string } {
   const separators = [' -> ', ' to ', ' se '];
   const lower = safeText.toLowerCase();
+  const stopPattern =
+    /\s+(?:from|on|at|for|tomorrow|today|tmrw|kal|aaj|parso|parson|subah|savere|dopahar|shaam|sham|raat|rat|with|ke\s+liye|jaana|jana)\b/i;
 
   for (const sep of separators) {
     let searchFrom = 0;
     while (searchFrom < lower.length) {
-      const idx = lower.indexOf(sep, searchFrom);
+      let idx = -1;
+      let sepLen = sep.length;
+
+      if (sep === ' to ' && searchFrom === 0 && lower.startsWith('to ')) {
+        idx = 0;
+        sepLen = 3;
+      } else {
+        idx = lower.indexOf(sep, searchFrom);
+      }
       if (idx === -1) break;
 
-      const rawLeft = safeText.slice(Math.max(0, idx - 80), idx).trim();
+      const rawLeft = idx > 0 ? safeText.slice(Math.max(0, idx - 80), idx).trim() : '';
       const leftClean = rawLeft.replace(/^(?:.*\bfrom\s+)/i, '').trim();
 
-      const rawRight = safeText.slice(idx + sep.length, idx + sep.length + 80).trim();
-      const rightStopMatch =
-        /\s+(?:on|at|for|tomorrow|today|tmrw|kal|aaj|parso|parson|subah|savere|dopahar|shaam|sham|raat|rat|with|ke\s+liye|jaana|jana)\b/i.exec(
-          rawRight
-        );
+      const rawRight = safeText.slice(idx + sepLen, idx + sepLen + 80).trim();
+      const rightStopMatch = stopPattern.exec(rawRight);
       const rightClean = (rightStopMatch ? rawRight.slice(0, rightStopMatch.index) : rawRight).trim();
 
-      const leftLoc = leftClean ? matchSingleLocation(leftClean) : undefined;
+      let leftLoc = leftClean ? matchSingleLocation(leftClean) : undefined;
       const rightLoc = rightClean ? matchSingleLocation(rightClean) : undefined;
+
+      // Support inverted phrasing: "to <destination> from <origin>"
+      if (sep === ' to ' && !leftLoc) {
+        const afterFromMatch = /\bfrom\s+(.+)$/i.exec(rawRight);
+        if (afterFromMatch) {
+          const rawFrom = afterFromMatch[1].trim();
+          const fromStopMatch = stopPattern.exec(rawFrom);
+          const fromClean = (fromStopMatch ? rawFrom.slice(0, fromStopMatch.index) : rawFrom).trim();
+          if (fromClean) {
+            leftLoc = matchSingleLocation(fromClean);
+          }
+        }
+      }
 
       if (rightLoc && (!leftLoc || leftLoc !== rightLoc)) {
         return { left: leftLoc, right: rightLoc };
       }
 
-      searchFrom = idx + sep.length;
+      searchFrom = idx + sepLen;
     }
   }
 

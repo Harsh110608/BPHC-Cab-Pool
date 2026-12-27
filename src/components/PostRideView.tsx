@@ -176,6 +176,7 @@ export function PostRideView({
   }
 
   async function executeCreateRide(payload: NonNullable<typeof pendingPayload>) {
+    if (submitting) return;
     setSubmitting(true);
     setFormError(null);
     setShowManageLink(false);

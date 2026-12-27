@@ -2,7 +2,15 @@ export interface QueryNeedResult {
   needScore: number;
   complexityK: number;
   bypassRemote: boolean;
-  localOverrideIntent?: 'small_talk' | 'out_of_scope' | 'garbled_spam';
+  localOverrideIntent?:
+    | 'small_talk'
+    | 'out_of_scope'
+    | 'garbled_spam'
+    | 'manage_notifications'
+    | 'theme_settings_help'
+    | 'gender_isolation_help'
+    | 'report_ride_help'
+    | 'browse_open_rides';
 }
 
 const MAX_ROUTER_INPUT_CHARS = 400;
@@ -115,14 +123,19 @@ const DOMAIN_SINGLE_WORDS = new Set([
   'rgia',
   'shamshabad',
   'bphc',
+  'bitsh',
   'bits',
   'campus',
   'gate',
   'secunderabad',
   'secunderbad',
+  'secundrabad',
   'secbad',
+  'secbd',
+  'scbd',
   'sc',
   'kacheguda',
+  'kchg',
   'kcg',
   'lingampally',
   'lpi',
@@ -198,7 +211,12 @@ const DOMAIN_SINGLE_WORDS = new Set([
   'alerts',
   'notification',
   'notifications',
+  'notify',
   'push',
+  'resync',
+  'permission',
+  'blocked',
+  'denied',
   'email',
   'emails',
   'mail',
@@ -210,11 +228,33 @@ const DOMAIN_SINGLE_WORDS = new Set([
   'ios',
   'safari',
   'android',
+  'chrome',
   'install',
   'pwa',
+  'home',
+  'website',
+  'app',
   'bell',
   'settings',
+  'setting',
   'gear',
+  'icon',
+  'option',
+  'dark',
+  'light',
+  'mode',
+  'theme',
+  'night',
+  'appearance',
+  'book',
+  'booking',
+  'need',
+  'looking',
+  'share',
+  'available',
+  'open',
+  'filter',
+  'same',
   'privacy',
   'expiry',
   'expire',
@@ -235,6 +275,8 @@ const DOMAIN_SINGLE_WORDS = new Set([
   'female',
   'male',
   'gender',
+  'profile',
+  'account',
   'year',
   'batch',
   'status',
@@ -247,6 +289,21 @@ const DOMAIN_SINGLE_WORDS = new Set([
   'navigate',
   'swap',
   'refresh',
+  'pull',
+  'report',
+  'reported',
+  'reporting',
+  'flag',
+  'flagged',
+  'suspicious',
+  'fake',
+  'spam',
+  'withdraw',
+  'koi',
+  'hai',
+  'kya',
+  'chahiye',
+  'milegi',
   // UI & bug reporting keywords
   'bug',
   'bugs',
@@ -312,6 +369,21 @@ const DOMAIN_PHRASES = [
   'home screen',
   'dark mode',
   'light mode',
+  'night mode',
+  'same year',
+  'female only',
+  'male only',
+  'book a ride',
+  'book a cab',
+  'need a cab',
+  'looking for a ride',
+  'share a cab',
+  'available rides',
+  'open rides',
+  'turn on notifications',
+  'enable notifications',
+  'enable alerts',
+  'push alerts',
   'sign in',
   'sign out',
   'ke liye',
@@ -467,6 +539,78 @@ export function computeQueryNeed(
         needScore: 0,
         complexityK: 0,
         bypassRemote: true,
+      };
+    }
+
+    // Zero-API live device diagnostics & direct controls
+    const isNotifDiag =
+      (rawIntent === 'manage_notifications' && safeP1 >= 0.42) ||
+      /\b(?:turn on|enable|fix|unblock|resync|check|not getting|not coming|not receiving|blocked|denied|chalu)\b.{0,24}\b(?:notif\w*|alerts?|push|bell)\b/i.test(
+        safeText
+      ) ||
+      /\b(?:notif\w*|alerts?|push)\b.{0,24}\b(?:not working|not coming|blocked|denied|off|on kar|chalu|fix|nhi aa|nahi aa)\b/i.test(
+        safeText
+      );
+    if (isNotifDiag) {
+      return {
+        needScore: 0,
+        complexityK: 0,
+        bypassRemote: true,
+        localOverrideIntent: 'manage_notifications',
+      };
+    }
+
+    const isThemeReq =
+      /\b(?:dark\s*mode|light\s*mode|night\s*mode|theme|appearance)\b/i.test(safeText) ||
+      (rawIntent === 'theme_settings_help' && safeP1 >= 0.55);
+    if (isThemeReq) {
+      return {
+        needScore: 0,
+        complexityK: 0,
+        bypassRemote: true,
+        localOverrideIntent: 'theme_settings_help',
+      };
+    }
+
+    const isGenderRuleReq =
+      (rawIntent === 'gender_isolation_help' && safeP1 >= 0.45) ||
+      /\b(?:why\b.{0,25}(?:female|male)\s*only|(?:female|male)\s*only\s*(?:rule|rides?|hidden|filter|safe)|who can see (?:female|male)|change my gender|boys join female|girls join male)\b/i.test(
+        safeText
+      );
+    if (isGenderRuleReq) {
+      return {
+        needScore: 0,
+        complexityK: 0,
+        bypassRemote: true,
+        localOverrideIntent: 'gender_isolation_help',
+      };
+    }
+
+    const isReportRideReq =
+      /\b(?:how\s+(?:do\s+i|to|can\s+i)\s+)?(?:report|flag)\s+(?:a\s+|this\s+|that\s+|the\s+|suspicious\s+|fake\s+|spam\s+)?rides?\b/i.test(
+        safeText
+      ) ||
+      /\bride\s+(?:ko\s+)?(?:report|flag)\s*(?:kaise|karna|karu|kar\s+de)?\b/i.test(safeText);
+    if (isReportRideReq) {
+      return {
+        needScore: 0,
+        complexityK: 0,
+        bypassRemote: true,
+        localOverrideIntent: 'report_ride_help',
+      };
+    }
+
+    const isBrowseRidesReq =
+      (rawIntent === 'browse_open_rides' && safeP1 >= 0.42) ||
+      /\b(?:book\s+(?:a\s+)?(?:ride|cab)|need\s+(?:a\s+)?(?:ride|cab)|looking\s+for\s+(?:a\s+)?(?:ride|cab)|share\s+(?:a\s+)?cab|find\s+(?:a\s+)?(?:ride|cab)|what\s+(?:are\s+)?(?:the\s+)?rides?\s+available|available\s+rides?|open\s+rides?|cab\s+book\s+karni|koi\s+(?:ride|cab)\s+(?:hai|milegi))\b/i.test(
+        safeText
+      );
+    if (isBrowseRidesReq) {
+      return {
+        needScore: 0,
+        complexityK: 0,
+        bypassRemote: true,
+        localOverrideIntent: 'browse_open_rides',
       };
     }
 

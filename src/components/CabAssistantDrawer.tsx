@@ -14,11 +14,14 @@ import {
   Lightbulb,
   Loader2,
   MessageCircle,
+  Moon,
+  RefreshCw,
   Rocket,
   Search,
   Send,
   ShieldAlert,
   Sparkles,
+  Sun,
   Users,
   X,
 } from 'lucide-react';
@@ -34,6 +37,8 @@ import {
   parseTimeFromText,
 } from '../assistant/rideParser';
 import { useNotifications, type UnreadChatAlert } from '../context/NotificationsContext';
+import { usePushAlerts } from '../context/PushAlertsContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   formatFlexibilityBadge,
   getAllowedGenderPrefs,
@@ -53,6 +58,8 @@ import {
   isRideExpired,
 } from '../lib/time';
 import type { Database } from '../types/database';
+import { BotanicalDatePicker } from './BotanicalDatePicker';
+import { BotanicalTimePicker } from './BotanicalTimePicker';
 import type { ActiveChatTarget } from './ChatModal';
 
 type SearchRideRow = Database['public']['Functions']['search_rides']['Returns'][number];
@@ -193,6 +200,21 @@ interface AssistantMessage {
   };
   matchAlert?: MatchAlertData;
   limitNotices?: string[];
+  openRidesData?: {
+    rides: SearchRideRow[];
+    postDraftText?: string;
+    hasCriteria: boolean;
+  };
+  themeAction?: {
+    target: 'dark' | 'light';
+    applied?: boolean;
+  };
+  notificationAction?: {
+    mode: 'enable' | 'resync';
+    busy?: boolean;
+    done?: 'enabled' | 'blocked' | 'ios' | 'error';
+    statusNote?: string;
+  };
   dispatchCard?: DispatchCardData;
   reportCard?: DraftReportData;
   showMyRidesButton?: boolean;
@@ -368,7 +390,15 @@ interface JarvisEdgeResponse {
   fallback?: boolean;
   reason?: string;
   reply?: string;
-  action?: 'none' | 'show_rides' | 'draft_ride' | 'draft_report';
+  action?:
+    | 'none'
+    | 'show_rides'
+    | 'browse_open_rides'
+    | 'set_theme'
+    | 'manage_notifications'
+    | 'draft_ride'
+    | 'draft_report';
+  theme?: 'dark' | 'light' | null;
   ride_draft?: {
     origin?: string | null;
     destination?: string | null;
@@ -422,6 +452,8 @@ export default function CabAssistantDrawer({
     markChatAsRead,
     markAllJarvisBriefed,
   } = useNotifications();
+  const { enableAlertsDirectly, resyncAlertsDirectly, getPushDiagnostics } = usePushAlerts();
+  const { isDark, setThemeMode } = useTheme();
 
   const [messages, setMessages] = useState<AssistantMessage[]>(() => [
     {
@@ -434,6 +466,10 @@ export default function CabAssistantDrawer({
   const [wizardField, setWizardField] = useState<WizardField | null>(null);
   const [rideDraft, setRideDraft] = useState<RideDraft>(EMPTY_DRAFT);
   const [thinking, setThinking] = useState(false);
+  const [calendarPickerOpen, setCalendarPickerOpen] = useState(false);
+  const [clockPickerOpen, setClockPickerOpen] = useState(false);
+  const [customSeatsOpen, setCustomSeatsOpen] = useState(false);
+  const [customSeatsInput, setCustomSeatsInput] = useState('');
 
   const briefedKeysRef = useRef<Set<string>>(new Set());
   const isSendingRef = useRef(false);
@@ -455,12 +491,17 @@ export default function CabAssistantDrawer({
     if (!isOpen) return;
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
+        if (calendarPickerOpen || clockPickerOpen) {
+          setCalendarPickerOpen(false);
+          setClockPickerOpen(false);
+          return;
+        }
         onClose();
       }
     }
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, calendarPickerOpen, clockPickerOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -762,32 +803,53 @@ export default function CabAssistantDrawer({
         return {
           text: getRotatedLine(
             [
-              `Alert telemetry and controls are right in the top bar, ${safeName}:`,
-              `You have full control over push alerts and notification history, ${safeName}:`,
-              `Here's the rundown on notifications, ${safeName}:`,
+              `Alert telemetry and controls sit in the top-right bar, ${safeName}:`,
+              `You have full control over push alerts, appearance, and notification history, ${safeName}:`,
+              `Here's the rundown on notifications & settings, ${safeName}:`,
             ],
             turnIdx
           ),
           bullets: [
-            'Use the Settings gear icon anytime to toggle Push Notifications On or Off.',
-            'Tap the Bell icon to review your recent ride & request updates.',
-            'When push alerts are active, redundant backup emails are suppressed automatically.',
+            'Settings gear (top-right): holds Push Notifications toggle, Appearance (Light Sage Mist / Dark Smoked Charcoal), and Install App (when not installed).',
+            'Bell icon: review your recent ride & request updates anytime.',
+            'When push alerts are active, backup @hyderabad.bits-pilani.ac.in emails are suppressed (unread chat emails also have a 3-hour cooldown).',
           ],
+        };
+      case 'gender_isolation_help':
+        return {
+          text: `Female-Only rides are restricted exclusively to verified female student accounts for passenger safety and privacy, ${safeName} (and Male-Only rides are restricted exclusively to verified male accounts).`,
+          bullets: [
+            'Because your verified profile is ' +
+              (userGender === 'female' ? 'Female, you can view and post All Eligible (Any) and Female Only rides.' : 'Male, you can view and post All Eligible (Any) and Male Only rides.'),
+            'Gender is locked after profile creation and enforced directly on the server so opposite-gender accounts can never see or request restricted rides.',
+          ],
+        };
+      case 'report_ride_help':
+        return {
+          text: `To report a suspicious or fake ride, ${safeName}, use the red-flag button directly on the ride card in Find a Ride:`,
+          bullets: [
+            '1. Open Find a Ride and locate the ride card you want to flag.',
+            '2. Tap the red-flag Report button in the top-right corner of the card and optionally add a brief reason.',
+            '3. Rides reported by 2 unique verified students are automatically hidden from campus listings (you can also use Log Incident / Idea above for app bugs).',
+          ],
+          coachActions: ['find'],
         };
       case 'find_and_post_help':
         return {
           text: getRotatedLine(
             [
-              `Planning a trip is built for speed, ${safeName}—you can even have me deploy a ride right here:`,
+              `Planning a trip is built for speed, ${safeName}—you can even ask me to check open rides or deploy a cab right here:`,
               `Here's how our search and scheduling controls operate, ${safeName}:`,
               `Quick briefing on Find & Post, ${safeName}:`,
             ],
             turnIdx
           ),
           bullets: [
-            'Find -> Post Carry-Over: if search finds 0 rides, tapping Post This Ride brings your route, DD/MM/YYYY date, 12-hr AM/PM clock time, and window right over.',
-            'Time Window supports ±15m to ±2 hr presets plus Custom hours/minutes up to ±6 hr.',
-            'Co-travelers supports 1–4 quick pills or Custom (max 8), up to 3 months ahead and 3 active open rides.',
+            'Find a Ride: filter by All Eligible / Male Only (or Female Only), sort Same Year First or Soonest, pick DD/MM/YYYY dates and 12-hr AM/PM clock times, and use Find -> Post Carry-Over when 0 rides match.',
+            'Post a Ride: ±15m to ±6 hr flexibility, 1–8 co-travelers, max 3 months ahead, and max 3 active open rides.',
+            'Locations: BPHC Main Gate, RGIA Airport, Railway Stations, Famous Malls, Bus Stands & Metro, City Spots, or Custom Location.',
+            'Pull down from the top (mobile pull-to-refresh) or tap Refresh on Find a Ride and My Rides anytime to sync live listings.',
+            'Changed plans? Tap Withdraw on any pending join request (in Find a Ride or My Rides) before the poster accepts or declines.',
           ],
         };
       case 'railway_locations_help':
@@ -824,6 +886,7 @@ export default function CabAssistantDrawer({
             'No phone numbers or shared emails: Phone numbers are never collected, and verified @hyderabad.bits-pilani.ac.in emails are used only for login/alerts—never shared with other students.',
             'Private 1-on-1 chats: Ride chats stay strictly between approved co-travelers—even J.A.R.V.I.S. cannot read your private chat messages—and all rides, requests, and chats auto-delete 2 hours after expiry.',
             'Gender-isolated rides: Male Only and Female Only rides are strictly locked to matching verified profiles.',
+            'Safety flag: Tap the red-flag Report button on any suspicious ride card — rides reported by 2 unique students auto-hide automatically.',
           ],
         };
       }
@@ -1473,7 +1536,7 @@ export default function CabAssistantDrawer({
     if (!draft.date) {
       setWizardField('date');
       scheduleAssistantReply(() => ({
-        text: `${prefix}Which date (IST) are you departing? Type a date like "tomorrow" or "3 Jan", or pick one below:`,
+        text: `${prefix}Which date (IST) are you departing? Choose from calendar, or pick Today / Tomorrow below:`,
         wizardPrompt: {
           field: 'date',
           options: [
@@ -2064,6 +2127,295 @@ export default function CabAssistantDrawer({
     promptNextWizardField(merged);
   }
 
+  const runBrowseOpenRides = useCallback(
+    async (rawText = '', existingMsgId?: string, overrideHeadline?: string) => {
+      const msgId = existingMsgId ?? makeId();
+      if (!existingMsgId) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: msgId,
+            role: 'assistant',
+            text: `Scanning campus-wide open rides for you, ${safeName}...`,
+            statusLoading: true,
+          },
+        ]);
+      } else {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  text: overrideHeadline ?? `Scanning campus-wide open rides, ${safeName}...`,
+                  isThinking: false,
+                  statusLoading: true,
+                }
+              : m
+          )
+        );
+      }
+
+      try {
+        const parsed = parseRideUtterance(rawText, userGender);
+        const hasCriteria = Boolean(
+          parsed.destination ||
+            (parsed.origin && !parsed.originAutoSuggested) ||
+            parsed.date ||
+            parsed.time
+        );
+
+        let minTimeIso: string | undefined;
+        let maxTimeIso: string | undefined;
+        if (parsed.date && parsed.time) {
+          const targetMs = Date.parse(istDateTimeToIso(parsed.date, parsed.time));
+          const winMs = (parsed.flexibilityMins ?? 120) * 60 * 1000;
+          minTimeIso = new Date(targetMs - winMs).toISOString();
+          maxTimeIso = new Date(targetMs + winMs).toISOString();
+        } else if (parsed.date) {
+          minTimeIso = new Date(`${parsed.date}T00:00:00.000+05:30`).toISOString();
+          maxTimeIso = new Date(`${parsed.date}T23:59:59.999+05:30`).toISOString();
+        }
+
+        const { data, error } = await supabase.rpc('search_rides', {
+          p_origin: parsed.origin && !parsed.originAutoSuggested ? parsed.origin : undefined,
+          p_destination: parsed.destination || undefined,
+          p_min_time: minTimeIso,
+          p_max_time: maxTimeIso,
+          p_gender_pref: 'All',
+          p_year_filter: 'all',
+          p_sort_mode: 'soonest',
+          p_limit: 10,
+          p_offset: 0,
+        });
+
+        if (error) throw error;
+
+        const eligibleOpen = (data ?? []).filter(
+          (r) => !isRideExpired(r.departure_time, r.flexibility_mins)
+        );
+
+        const headline =
+          overrideHeadline ??
+          (hasCriteria
+            ? eligibleOpen.length > 0
+              ? `I found ${eligibleOpen.length} open campus ${eligibleOpen.length === 1 ? 'ride' : 'rides'} matching your trip, ${safeName}. View them in Find a Ride, or post your own instead.`
+              : `No open campus rides match that route/time right now, ${safeName}. You can post yours in one tap so batchmates can join you.`
+            : `BPHC Cab Pool matches verified students to share cabs, ${safeName}. There ${eligibleOpen.length === 1 ? 'is' : 'are'} currently ${eligibleOpen.length} eligible open campus ${eligibleOpen.length === 1 ? 'ride' : 'rides'} live right now.`);
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  text: headline,
+                  isThinking: false,
+                  statusLoading: false,
+                  openRidesData: {
+                    rides: eligibleOpen.slice(0, 5),
+                    postDraftText: hasCriteria ? rawText : '',
+                    hasCriteria,
+                  },
+                }
+              : m
+          )
+        );
+      } catch {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? {
+                  ...m,
+                  text: `Couldn't scan open campus rides just now, ${safeName}. Head to Find a Ride to browse directly.`,
+                  isThinking: false,
+                  statusLoading: false,
+                  coachActions: ['find', 'deploy'],
+                }
+              : m
+          )
+        );
+      }
+    },
+    [safeName, userGender]
+  );
+
+  const runNotificationDiagnostics = useCallback(
+    async (existingMsgId?: string) => {
+      const msgId = existingMsgId ?? makeId();
+      if (!existingMsgId) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: msgId,
+            role: 'assistant',
+            text: `Checking alert permissions on this device, ${safeName}...`,
+            statusLoading: true,
+          },
+        ]);
+      }
+
+      const diag = await getPushDiagnostics();
+      let payload: Omit<AssistantMessage, 'id' | 'role'>;
+
+      switch (diag.code) {
+        case 'webview':
+          payload = {
+            text: `You're inside an in-app browser (like WhatsApp or Instagram), ${safeName}. Embedded browsers block push notifications and app install.`,
+            bullets: [
+              '1. Tap the menu icon (⋮ or ⋯) at the top or bottom corner.',
+              '2. Choose Open in Chrome (Android) or Open in Safari (iPhone).',
+              '3. Sign in with your @hyderabad.bits-pilani.ac.in account and enable alerts from Settings.',
+            ],
+          };
+          break;
+        case 'ios_not_installed':
+          payload = {
+            text: `Apple only allows push alerts inside an installed Home Screen app—never inside a Safari or Chrome browser tab, ${safeName}. Your @hyderabad.bits-pilani.ac.in email alerts still work meanwhile.`,
+            bullets: [
+              '1. Tap Share (square with upward arrow) in Safari.',
+              '2. Scroll down and tap Add to Home Screen.',
+              '3. Open BPHC Cab Pool from your Home Screen icon, then tap Enable Notifications here or in Settings.',
+            ],
+          };
+          break;
+        case 'unsupported':
+          payload = {
+            text: `This browser doesn't support live Web Push notifications, ${safeName}. No worries—automatic @hyderabad.bits-pilani.ac.in email alerts (with a 3-hour unread chat cooldown) are active as your backup.`,
+          };
+          break;
+        case 'denied':
+          payload = {
+            text: `Notifications are currently blocked by your browser, ${safeName}, so I can't pop up the permission prompt automatically. Re-allow them once and reload:`,
+            bullets: [
+              'iPhone: Settings → Notifications → BPHC Cab Pool → Allow Notifications.',
+              'Android Chrome: Address bar site-settings icon → Permissions → Notifications → Allow.',
+              'Desktop: Click the site-info icon left of the URL → Allow Notifications, then reload.',
+            ],
+          };
+          break;
+        case 'default':
+          payload = {
+            text: `Alerts aren't enabled on this device yet, ${safeName}. Tap the button below to turn them on in one step:`,
+            notificationAction: { mode: 'enable' },
+          };
+          break;
+        case 'granted_active':
+          payload = {
+            text: `Push alerts are active and synced on this device, ${safeName}. Your @hyderabad.bits-pilani.ac.in email fallback (3-hour unread chat cooldown) also stands by if a device goes offline.`,
+          };
+          break;
+        case 'granted_needs_resync':
+          payload = {
+            text: `Notification permission is granted, ${safeName}, but this device's push subscription needs a quick refresh so alerts arrive reliably.`,
+            notificationAction: { mode: 'resync' },
+          };
+          break;
+      }
+
+      setMessages((prev) =>
+        prev.map((m) => (m.id === msgId ? { id: msgId, role: 'assistant', ...payload } : m))
+      );
+    },
+    [getPushDiagnostics, safeName]
+  );
+
+  function handleThemeRequest(rawText: string, existingMsgId?: string) {
+    const lower = rawText.toLowerCase();
+    const wantsLight = /\b(?:light|day)\s*mode\b|\bdisable\s+dark\b|\bturn\s+off\s+dark\b/i.test(
+      lower
+    );
+    const wantsDark = /\b(?:dark|night)\s*mode\b/i.test(lower);
+    const isQuestion =
+      /\b(?:how\s+(?:do|to|can)|where\s+is|what\s+is\s+in|settings|appearance)\b/i.test(lower);
+
+    const targetMode: 'dark' | 'light' = wantsLight
+      ? 'light'
+      : wantsDark
+        ? 'dark'
+        : isDark
+          ? 'light'
+          : 'dark';
+
+    const isDirectCommand =
+      !isQuestion &&
+      /\b(?:apply|turn\s+on|turn\s+off|enable|disable|switch\s+to|use|set|change|chalu|lagao)\b/i.test(
+        lower
+      );
+
+    let payload: Omit<AssistantMessage, 'id' | 'role'>;
+    if (isDirectCommand) {
+      setThemeMode(targetMode);
+      payload = {
+        text: `Switched to ${targetMode === 'dark' ? 'Dark (Smoked Charcoal)' : 'Light (Sage Mist)'} mode, ${safeName}. You can also toggle it anytime inside the Settings gear icon in the top-right bar.`,
+        themeAction: { target: targetMode, applied: true },
+      };
+    } else {
+      payload = {
+        text: `To switch between Light (Sage Mist) and Dark (Smoked Charcoal) mode, ${safeName}, tap the Settings gear icon in the top-right corner → Appearance → ${targetMode === 'dark' ? 'Use Dark' : 'Use Light'} (or use the quick switch right below).`,
+        bullets: [
+          'The Settings gear menu also holds Push Notifications and Install App.',
+        ],
+        themeAction: { target: targetMode, applied: false },
+      };
+    }
+
+    if (existingMsgId) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === existingMsgId ? { id: existingMsgId, role: 'assistant', ...payload } : m))
+      );
+    } else {
+      scheduleAssistantReply(() => payload);
+    }
+  }
+
+  async function handleNotificationActionClick(msgId: string, mode: 'enable' | 'resync') {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId && m.notificationAction
+          ? { ...m, notificationAction: { ...m.notificationAction, busy: true } }
+          : m
+      )
+    );
+
+    const outcome =
+      mode === 'resync'
+        ? await resyncAlertsDirectly()
+        : await enableAlertsDirectly({ showIosGuideModal: false });
+
+    const note =
+      outcome === 'enabled'
+        ? 'Push alerts are now enabled and synced on this device.'
+        : outcome === 'ios_blocked_outside_pwa'
+          ? 'Add BPHC Cab Pool to your Home Screen from Safari first, then open it from the icon.'
+          : outcome === 'blocked'
+            ? 'Permission was blocked in browser settings—re-enable it there and reload.'
+            : outcome === 'cancelled'
+              ? 'Permission prompt was dismissed. Tap again whenever you are ready.'
+              : 'Could not enable alerts on this browser right now. Email alerts still work.';
+
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === msgId && m.notificationAction
+          ? {
+              ...m,
+              notificationAction: {
+                ...m.notificationAction,
+                busy: false,
+                done:
+                  outcome === 'enabled'
+                    ? 'enabled'
+                    : outcome === 'blocked'
+                      ? 'blocked'
+                      : outcome === 'ios_blocked_outside_pwa'
+                        ? 'ios'
+                        : 'error',
+                statusNote: note,
+              },
+            }
+          : m
+      )
+    );
+  }
+
   function resolveFastPathIntent(rawText: string, predictedIntent: string): string {
     const cleaned = rawText
       .toLowerCase()
@@ -2102,6 +2454,21 @@ export default function CabAssistantDrawer({
       } else {
         scheduleAssistantReply(() => payload);
       }
+      return;
+    }
+
+    if (resolvedIntent === 'manage_notifications') {
+      void runNotificationDiagnostics(existingMsgId);
+      return;
+    }
+
+    if (resolvedIntent === 'theme_settings_help') {
+      handleThemeRequest(rawText, existingMsgId);
+      return;
+    }
+
+    if (resolvedIntent === 'browse_open_rides') {
+      void runBrowseOpenRides(rawText, existingMsgId);
       return;
     }
 
@@ -2261,6 +2628,33 @@ export default function CabAssistantDrawer({
           return;
         }
 
+        if (action === 'browse_open_rides') {
+          await runBrowseOpenRides(trimmed, thinkingId, cleanReply);
+          return;
+        }
+
+        if (action === 'manage_notifications') {
+          await runNotificationDiagnostics(thinkingId);
+          return;
+        }
+
+        if (action === 'set_theme' && (data.theme === 'dark' || data.theme === 'light')) {
+          setThemeMode(data.theme);
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === thinkingId
+                ? {
+                    id: thinkingId,
+                    role: 'assistant',
+                    text: cleanReply,
+                    themeAction: { target: data.theme!, applied: true },
+                  }
+                : m
+            )
+          );
+          return;
+        }
+
         if (action === 'draft_ride' && data.ride_draft) {
           applyStructuredRideDraft(cleanReply, data.ride_draft, thinkingId, trimmed);
           return;
@@ -2323,7 +2717,7 @@ export default function CabAssistantDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="jarvis-title"
-        className="fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-6 sm:right-6 z-50 mx-auto sm:mx-0 w-auto max-w-[430px] sm:w-[412px] h-[min(80dvh,630px)] flex flex-col overflow-hidden rounded-3xl border border-[#5CE1B8]/30 bg-[#F8F7F4] text-[#2D3430] shadow-[0_24px_64px_-14px_rgba(11,23,19,0.45)] dark:border-[#5CE1B8]/35 dark:bg-[#0B120F] dark:text-[#E8EFEA] dark:shadow-[0_24px_70px_-14px_rgba(0,0,0,0.85)] transition-all duration-200 ease-out"
+        className="fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-6 sm:right-6 z-50 mx-auto sm:mx-0 w-auto max-w-[430px] sm:w-[412px] h-[min(80vh,630px)] supports-[height:100dvh]:h-[min(80dvh,630px)] flex flex-col overflow-hidden rounded-3xl border border-[#5CE1B8]/30 bg-[#F8F7F4] text-[#2D3430] shadow-[0_24px_64px_-14px_rgba(11,23,19,0.45)] dark:border-[#5CE1B8]/35 dark:bg-[#0B120F] dark:text-[#E8EFEA] dark:shadow-[0_24px_70px_-14px_rgba(0,0,0,0.85)] transition-all duration-200 ease-out"
       >
         {/* Obsidian-Emerald Glass HUD Header */}
         <header className="relative overflow-hidden flex items-center justify-between gap-3 border-b border-[#5CE1B8]/25 bg-gradient-to-r from-[#0B1713] via-[#12261F] to-[#0B1713] px-4 py-3 text-[#ECFDF5]">
@@ -2415,6 +2809,23 @@ export default function CabAssistantDrawer({
           >
             <Bug className="h-3 w-3 text-[#B8544E] dark:text-[#E08983]" aria-hidden="true" />
             Log Incident / Idea
+          </button>
+          <button
+            type="button"
+            onClick={() => setThemeMode(isDark ? 'light' : 'dark')}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] cursor-pointer"
+          >
+            {isDark ? (
+              <>
+                <Sun className="h-3 w-3 text-[#5CE1B8]" aria-hidden="true" />
+                Switch to Light Mode
+              </>
+            ) : (
+              <>
+                <Moon className="h-3 w-3 text-[#46604E]" aria-hidden="true" />
+                Switch to Dark Mode
+              </>
+            )}
           </button>
         </div>
 
@@ -2641,6 +3052,136 @@ export default function CabAssistantDrawer({
                     </div>
                   )}
 
+                  {/* Campus-Wide Open Rides Discovery Card */}
+                  {msg.openRidesData && (
+                    <div className="mt-2.5 space-y-2">
+                      {msg.openRidesData.rides.length > 0 && (
+                        <div className="space-y-1.5">
+                          {msg.openRidesData.rides.map((r) => (
+                            <div
+                              key={r.id}
+                              className="rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-2.5 py-2 text-[11px] dark:border-[#5CE1B8]/20 dark:bg-[#0E1915]"
+                            >
+                              <p className="font-semibold text-[#2D3430] dark:text-[#ECFDF5] truncate">
+                                {r.origin} → {r.destination}
+                              </p>
+                              <p className="text-[#5E6B63] dark:text-[#9BB0A3] mt-0.5">
+                                {formatIstDateTime(r.departure_time)} • {r.seats_available} seat
+                                {r.seats_available === 1 ? '' : 's'} • {r.gender_pref}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onNavigateToFindRides();
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#46604E] px-3 py-1.5 text-[11px] font-semibold text-white dark:bg-[#1E4434] dark:border dark:border-[#5CE1B8]/35 dark:text-[#ECFDF5] cursor-pointer"
+                        >
+                          <Search className="h-3 w-3" aria-hidden="true" />
+                          {msg.openRidesData.hasCriteria && msg.openRidesData.rides.length > 0
+                            ? 'View in Find a Ride'
+                            : 'Browse Open Rides'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startPostRideFlow(msg.openRidesData?.postDraftText ?? '')
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#5CE1B8]/40 bg-[#0F241C] px-3 py-1.5 text-[11px] font-semibold text-[#A7F3D0] cursor-pointer"
+                        >
+                          <Rocket className="h-3 w-3 text-[#5CE1B8]" aria-hidden="true" />
+                          {msg.openRidesData.hasCriteria
+                            ? 'Post This Ride Instead'
+                            : 'Post a New Ride'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quick Theme Action */}
+                  {msg.themeAction && !msg.themeAction.applied && (
+                    <div className="mt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = msg.themeAction!.target;
+                          setThemeMode(target);
+                          setMessages((prev) =>
+                            prev.map((item) =>
+                              item.id === msg.id && item.themeAction
+                                ? { ...item, themeAction: { ...item.themeAction, applied: true } }
+                                : item
+                            )
+                          );
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#46604E] px-3 py-1.5 text-[11px] font-semibold text-white dark:bg-[#1E4434] dark:border dark:border-[#5CE1B8]/35 dark:text-[#ECFDF5] cursor-pointer"
+                      >
+                        {msg.themeAction.target === 'dark' ? (
+                          <>
+                            <Moon className="h-3 w-3" aria-hidden="true" />
+                            Switch to Dark Mode
+                          </>
+                        ) : (
+                          <>
+                            <Sun className="h-3 w-3" aria-hidden="true" />
+                            Switch to Light Mode
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                  {msg.themeAction?.applied && (
+                    <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#3A5442] dark:text-[#5CE1B8]">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      {msg.themeAction.target === 'dark' ? 'Dark Mode active' : 'Light Mode active'}
+                    </p>
+                  )}
+
+                  {/* Live Push Diagnostics 1-Tap Action */}
+                  {msg.notificationAction && (
+                    <div className="mt-2.5 space-y-1.5">
+                      {msg.notificationAction.done === 'enabled' ? (
+                        <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3A5442] dark:text-[#5CE1B8]">
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Enabled
+                        </p>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={msg.notificationAction.busy}
+                          onClick={() =>
+                            void handleNotificationActionClick(
+                              msg.id,
+                              msg.notificationAction!.mode
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#46604E] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60 dark:bg-[#1E4434] dark:border dark:border-[#5CE1B8]/35 dark:text-[#ECFDF5] cursor-pointer"
+                        >
+                          {msg.notificationAction.busy ? (
+                            <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          ) : msg.notificationAction.mode === 'resync' ? (
+                            <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                          ) : (
+                            <Bell className="h-3 w-3" aria-hidden="true" />
+                          )}
+                          {msg.notificationAction.mode === 'resync'
+                            ? 'Re-Sync Push Alerts'
+                            : 'Enable Notifications'}
+                        </button>
+                      )}
+                      {msg.notificationAction.statusNote && (
+                        <p className="text-[11px] text-[#5E6B63] dark:text-[#9BB0A3]">
+                          {msg.notificationAction.statusNote}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {/* Navigation Coach Buttons */}
                   {msg.coachActions && msg.coachActions.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -2713,26 +3254,126 @@ export default function CabAssistantDrawer({
                   )}
 
                   {msg.wizardPrompt && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {msg.wizardPrompt.options.map((opt) => (
+                    <div className="mt-2.5 space-y-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {msg.wizardPrompt.options.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => {
+                              setCustomSeatsOpen(false);
+                              setCustomSeatsInput('');
+                              applyWizardAnswer(msg.wizardPrompt!.field, opt.value, opt.label);
+                            }}
+                            className="rounded-xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#3A5442] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/30 dark:bg-[#0E1915] dark:text-[#A7F3D0] dark:hover:bg-[#182B23] cursor-pointer"
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                        {msg.wizardPrompt.field === 'date' && (
+                          <button
+                            type="button"
+                            onClick={() => setCalendarPickerOpen(true)}
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#46604E]/35 bg-[#E1ECE4] px-2.5 py-1 text-[11px] font-semibold text-[#3A5442] transition hover:bg-[#D5E6DA] dark:border-[#5CE1B8]/40 dark:bg-[#153126] dark:text-[#A7F3D0] dark:hover:bg-[#1D4032] cursor-pointer"
+                          >
+                            <Calendar className="h-3 w-3" aria-hidden="true" />
+                            Choose from calendar
+                          </button>
+                        )}
+                        {msg.wizardPrompt.field === 'time' && (
+                          <button
+                            type="button"
+                            onClick={() => setClockPickerOpen(true)}
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#46604E]/35 bg-[#E1ECE4] px-2.5 py-1 text-[11px] font-semibold text-[#3A5442] transition hover:bg-[#D5E6DA] dark:border-[#5CE1B8]/40 dark:bg-[#153126] dark:text-[#A7F3D0] dark:hover:bg-[#1D4032] cursor-pointer"
+                          >
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            Choose time
+                          </button>
+                        )}
+                        {msg.wizardPrompt.field === 'coTravelers' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustomSeatsOpen((open) => !open);
+                              setCustomSeatsInput('');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#46604E]/35 bg-[#E1ECE4] px-2.5 py-1 text-[11px] font-semibold text-[#3A5442] transition hover:bg-[#D5E6DA] dark:border-[#5CE1B8]/40 dark:bg-[#153126] dark:text-[#A7F3D0] dark:hover:bg-[#1D4032] cursor-pointer"
+                          >
+                            <Users className="h-3 w-3" aria-hidden="true" />
+                            Custom
+                          </button>
+                        )}
                         <button
-                          key={opt.value}
                           type="button"
-                          onClick={() =>
-                            applyWizardAnswer(msg.wizardPrompt!.field, opt.value, opt.label)
-                          }
-                          className="rounded-xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#3A5442] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/30 dark:bg-[#0E1915] dark:text-[#A7F3D0] dark:hover:bg-[#182B23] cursor-pointer"
+                          onClick={() => {
+                            setCustomSeatsOpen(false);
+                            setCustomSeatsInput('');
+                            applyWizardAnswer(msg.wizardPrompt!.field, 'cancel', 'Cancel');
+                          }}
+                          className="rounded-xl border border-[#E6B8B4] bg-[#F9EBE9] px-2.5 py-1 text-[11px] font-semibold text-[#B8544E] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] dark:text-[#E08983] cursor-pointer"
                         >
-                          {opt.label}
+                          Cancel
                         </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => applyWizardAnswer(msg.wizardPrompt!.field, 'cancel', 'Cancel')}
-                        className="rounded-xl border border-[#E6B8B4] bg-[#F9EBE9] px-2.5 py-1 text-[11px] font-semibold text-[#B8544E] dark:border-[#5C312E] dark:bg-[rgba(200,90,83,0.14)] dark:text-[#E08983] cursor-pointer"
-                      >
-                        Cancel
-                      </button>
+                      </div>
+
+                      {msg.wizardPrompt.field === 'coTravelers' && customSeatsOpen && (
+                        <div className="flex items-center gap-1.5 pt-0.5">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={1}
+                            value={customSeatsInput}
+                            onChange={(e) => {
+                              const digits = e.target.value.replace(/\D/g, '');
+                              if (digits === '') {
+                                setCustomSeatsInput('');
+                                return;
+                              }
+                              const num = Number(digits.slice(-1));
+                              if (num >= 1 && num <= 8) {
+                                setCustomSeatsInput(String(num));
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && customSeatsInput) {
+                                e.preventDefault();
+                                const count = Number(customSeatsInput);
+                                setCustomSeatsOpen(false);
+                                setCustomSeatsInput('');
+                                applyWizardAnswer(
+                                  'coTravelers',
+                                  String(count),
+                                  `${count} co-traveler${count === 1 ? '' : 's'}`
+                                );
+                              }
+                            }}
+                            placeholder="1–8"
+                            aria-label="Custom co-travelers count (max 8)"
+                            className="w-16 rounded-xl border border-[rgba(71,95,78,0.22)] bg-[#F8F7F4] px-2.5 py-1.5 text-center text-xs font-semibold tabular-nums text-[#2D3430] focus:border-[#46604E] focus:outline-none dark:border-[#5CE1B8]/30 dark:bg-[#101915] dark:text-[#E8EFEA]"
+                          />
+                          <button
+                            type="button"
+                            disabled={!customSeatsInput}
+                            onClick={() => {
+                              const count = Number(customSeatsInput);
+                              if (!count || count < 1 || count > 8) return;
+                              setCustomSeatsOpen(false);
+                              setCustomSeatsInput('');
+                              applyWizardAnswer(
+                                'coTravelers',
+                                String(count),
+                                `${count} co-traveler${count === 1 ? '' : 's'}`
+                              );
+                            }}
+                            className="rounded-xl bg-[#46604E] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-45 dark:bg-[#1E4434] dark:border dark:border-[#5CE1B8]/35 cursor-pointer"
+                          >
+                            Use
+                          </button>
+                          <span className="text-[10px] text-[#5E6B63] dark:text-[#9BB0A3]">
+                            Max 8 co-travelers
+                          </span>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -3255,6 +3896,40 @@ export default function CabAssistantDrawer({
           </p>
         </div>
       </section>
+
+      {calendarPickerOpen && (
+        <BotanicalDatePicker
+          id="jarvis-calendar-picker"
+          value={rideDraft.date}
+          minDate={getTodayIstDateString()}
+          maxDate={getMaxIstDateString(3)}
+          modalOnly
+          onDismiss={() => setCalendarPickerOpen(false)}
+          onChange={(ymd) => {
+            if (!ymd) return;
+            setCalendarPickerOpen(false);
+            applyWizardAnswer('date', ymd, formatYmdToDmy(ymd));
+          }}
+        />
+      )}
+
+      {clockPickerOpen && (
+        <BotanicalTimePicker
+          id="jarvis-clock-picker"
+          value={rideDraft.time}
+          modalOnly
+          onDismiss={() => setClockPickerOpen(false)}
+          onChange={() => {
+            // Committed strictly when Done is clicked in modalOnly mode
+          }}
+          onDone={(hhmm) => {
+            setClockPickerOpen(false);
+            if (hhmm) {
+              applyWizardAnswer('time', hhmm, format24hTo12h(hhmm));
+            }
+          }}
+        />
+      )}
     </>
   );
 }

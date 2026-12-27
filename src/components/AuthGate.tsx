@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Car, Clock, Loader2, Lock, MessageSquareLock, ShieldCheck } from 'lucide-react';
+import { Car, Check, Clock, Copy, ExternalLink, Loader2, Lock, MessageSquareLock, ShieldCheck } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { GOOGLE_CLIENT_ID, isCampusEmail } from '../lib/constants';
+import { isEmbeddedWebView } from '../lib/device';
 import { supabase } from '../lib/supabase';
 import type { GoogleCredentialResponse } from '../types/google-gsi';
 import { BotanicalMarginSprigs } from './BotanicalDecor';
@@ -56,6 +57,8 @@ export function AuthGate({
   const [gsiLoadError, setGsiLoadError] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [inAppBrowser] = useState<boolean>(() => isEmbeddedWebView());
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const buttonContainerRef = useRef<HTMLDivElement>(null);
   const rawNonceRef = useRef<string>('');
@@ -77,6 +80,7 @@ export function AuthGate({
     googleId.initialize({
       client_id: GOOGLE_CLIENT_ID,
       nonce: hashedNonce,
+      hd: 'hyderabad.bits-pilani.ac.in',
       auto_select: false,
       ux_mode: 'popup',
       callback: (response) => {
@@ -182,6 +186,7 @@ export function AuthGate({
       googleId.initialize({
         client_id: GOOGLE_CLIENT_ID,
         nonce: hashedNonce,
+        hd: 'hyderabad.bits-pilani.ac.in',
         auto_select: false,
         ux_mode: 'popup',
         callback: (response) => {
@@ -231,9 +236,47 @@ export function AuthGate({
             </div>
           </div>
 
-          <p className="text-sm text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed mb-6">
+          <p className="text-sm text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed mb-5">
             Find trusted batchmates to split cabs between campus, RGIA Airport, and Hyderabad railway stations.
           </p>
+
+          {inAppBrowser && (
+            <div
+              role="note"
+              className="mb-5 rounded-2xl border border-[#EAB308]/45 bg-[#FEF9C3]/80 dark:border-[#EAB308]/35 dark:bg-[#2B2412]/75 px-3.5 py-3 text-xs text-[#713F12] dark:text-[#FDE68A] space-y-2"
+            >
+              <div className="flex items-start gap-2">
+                <ExternalLink className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <p className="leading-relaxed">
+                  Opened inside an in-app browser? Tap the menu (<strong>⋮ / ⋯</strong>) and choose{' '}
+                  <strong>Open in Chrome / Safari</strong> to sign in with BITS Google and enable alerts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetUrl = `${window.location.origin}${import.meta.env.BASE_URL}`;
+                  void navigator.clipboard?.writeText(targetUrl).then(() => {
+                    setLinkCopied(true);
+                    window.setTimeout(() => setLinkCopied(false), 2000);
+                  }).catch(() => {});
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#CA8A04]/40 bg-white/80 dark:bg-[#1B170C] px-3 py-1.5 text-[11px] font-semibold text-[#713F12] dark:text-[#FDE68A] hover:bg-white dark:hover:bg-[#262010] cursor-pointer"
+              >
+                {linkCopied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    Copied!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    Copy Link
+                  </>
+                )}
+              </button>
+            </div>
+          )}
 
           {displayError && (
             <div

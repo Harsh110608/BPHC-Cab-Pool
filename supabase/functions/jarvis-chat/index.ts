@@ -22,8 +22,8 @@ const DOMAIN_SINGLE_WORDS = new Set([
   'join', 'joined', 'chat', 'chats', 'message', 'messages', 'inbox', 'split', 'fare',
   'time', 'window', 'flexibility', 'date', 'tomorrow', 'tmrw', 'today',
   'morning', 'afternoon', 'evening', 'night', 'am', 'pm', 'airport', 'rgia', 'shamshabad',
-  'bphc', 'bits', 'campus', 'gate', 'secunderabad', 'secunderbad', 'secbad', 'sc',
-  'kacheguda', 'kcg', 'lingampally', 'lpi', 'nampally', 'hyb', 'hyd', 'cherlapally', 'chz',
+  'bphc', 'bitsh', 'bits', 'campus', 'gate', 'secunderabad', 'secunderbad', 'secundrabad', 'secbad', 'secbd', 'scbd', 'sc',
+  'kacheguda', 'kchg', 'kcg', 'lingampally', 'lpi', 'nampally', 'hyb', 'hyd', 'cherlapally', 'chz',
   'begumpet', 'ameerpet', 'jbs', 'mgbs', 'paradise', 'miyapur', 'kukatpally', 'hitec',
   'gachibowli', 'jubilee', 'banjara', 'madhapur', 'mall', 'malls', 'metro', 'station',
   'stations', 'railway', 'train', 'flight', 'hostel',
@@ -33,12 +33,18 @@ const DOMAIN_SINGLE_WORDS = new Set([
   'daal', 'daalo', 'karo', 'karde', 'kisi', 'aayi', 'aaya', 'hua', 'hui', 'hue',
   'meri', 'mera', 'mere', 'nhi', 'nahi', 'chalu', 'karna', 'batao', 'dikhao', 'kitne',
   // App, privacy & alert keywords
-  'alert', 'alerts', 'notification', 'notifications', 'push', 'email', 'emails', 'mail',
-  'gmail', 'phone', 'number', 'whatsapp', 'iphone', 'ios', 'safari', 'android', 'install',
-  'pwa', 'bell', 'settings', 'gear', 'privacy', 'expiry', 'expire', 'expires', 'expired',
-  'delete', 'deleted', 'login', 'logout', 'jarvis', 'deploy', 'post', 'posted', 'find',
-  'search', 'cancel', 'edit', 'female', 'male', 'gender', 'year', 'batch', 'status',
+  'alert', 'alerts', 'notification', 'notifications', 'notify', 'push', 'resync',
+  'permission', 'blocked', 'denied', 'email', 'emails', 'mail',
+  'gmail', 'phone', 'number', 'whatsapp', 'iphone', 'ios', 'safari', 'android', 'chrome',
+  'install', 'pwa', 'home', 'website', 'app', 'bell', 'settings', 'setting', 'gear',
+  'icon', 'option', 'dark', 'light', 'mode', 'theme', 'night', 'appearance', 'privacy',
+  'expiry', 'expire', 'expires', 'expired', 'delete', 'deleted', 'login', 'logout',
+  'jarvis', 'deploy', 'post', 'posted', 'find', 'search', 'book', 'booking', 'need',
+  'looking', 'share', 'available', 'open', 'filter', 'same', 'cancel', 'edit',
+  'female', 'male', 'gender', 'profile', 'account', 'year', 'batch', 'status',
   'brief', 'summary', 'summarize', 'summarise', 'help', 'guide', 'navigate', 'swap', 'refresh',
+  'pull', 'report', 'reported', 'reporting', 'flag', 'flagged', 'suspicious', 'fake', 'spam', 'withdraw',
+  'koi', 'hai', 'kya', 'chahiye', 'milegi',
   // UI & bug reporting keywords
   'bug', 'bugs', 'glitch', 'error', 'broken', 'suggestion', 'suggestions', 'suggest',
   'feature', 'idea', 'clock', 'picker', 'circular', 'dial', 'calendar', 'lag', 'lags',
@@ -55,6 +61,21 @@ const DOMAIN_PHRASES = [
   'home screen',
   'dark mode',
   'light mode',
+  'night mode',
+  'same year',
+  'female only',
+  'male only',
+  'book a ride',
+  'book a cab',
+  'need a cab',
+  'looking for a ride',
+  'share a cab',
+  'available rides',
+  'open rides',
+  'turn on notifications',
+  'enable notifications',
+  'enable alerts',
+  'push alerts',
   'sign in',
   'sign out',
   'ke liye',
@@ -100,6 +121,7 @@ interface JarvisChatPayload {
 interface GeminiStructuredOutput {
   reply?: unknown;
   action?: unknown;
+  theme?: unknown;
   ride_draft?: unknown;
   report_draft?: unknown;
 }
@@ -331,11 +353,32 @@ function formatIstShort(iso: string): string {
   }
 }
 
-function sanitizeAction(raw: unknown): 'none' | 'show_rides' | 'draft_ride' | 'draft_report' {
-  if (raw === 'show_rides' || raw === 'draft_ride' || raw === 'draft_report') {
+function sanitizeAction(
+  raw: unknown
+):
+  | 'none'
+  | 'show_rides'
+  | 'browse_open_rides'
+  | 'set_theme'
+  | 'manage_notifications'
+  | 'draft_ride'
+  | 'draft_report' {
+  if (
+    raw === 'show_rides' ||
+    raw === 'browse_open_rides' ||
+    raw === 'set_theme' ||
+    raw === 'manage_notifications' ||
+    raw === 'draft_ride' ||
+    raw === 'draft_report'
+  ) {
     return raw;
   }
   return 'none';
+}
+
+function sanitizeTheme(raw: unknown): 'dark' | 'light' | null {
+  if (raw === 'dark' || raw === 'light') return raw;
+  return null;
 }
 
 function sanitizeRideDraft(raw: unknown): Record<string, unknown> | null {
@@ -567,7 +610,7 @@ Deno.serve(async (req: Request) => {
 
   // Parallel RLS-scoped queries ONLY after router gate passes (NEVER query ride_messages)
   const tDbStart = performance.now();
-  const [profileRes, postedRes, outgoingRes] = await Promise.all([
+  const [profileRes, postedRes, outgoingRes, openCampusRes] = await Promise.all([
     userClient.from('profiles').select('display_name').eq('user_id', user.id).maybeSingle(),
     userClient
       .from('rides')
@@ -579,6 +622,10 @@ Deno.serve(async (req: Request) => {
       .select('status, rides(origin, destination, departure_time, flexibility_mins)')
       .eq('requester_id', user.id)
       .order('created_at', { ascending: false }),
+    userClient.rpc('search_rides', {
+      p_limit: 10,
+      p_offset: 0,
+    }),
   ]);
 
   const activePosted = (postedRes.data ?? []).filter((r) =>
@@ -657,22 +704,46 @@ Deno.serve(async (req: Request) => {
       status: reqRow.status,
     }));
 
+  interface OpenCampusRow {
+    origin: string;
+    destination: string;
+    departure_time: string;
+    flexibility_mins: number;
+    seats_available: number;
+    gender_pref: string;
+  }
+
+  const anonymizedOpenCampus = ((openCampusRes.data ?? []) as unknown as OpenCampusRow[])
+    .filter((r) => isRideActive(r.departure_time, r.flexibility_mins))
+    .slice(0, 10)
+    .map((r) => ({
+      route: `${r.origin} → ${r.destination}`,
+      departure_ist: formatIstShort(r.departure_time),
+      window_mins: r.flexibility_mins,
+      seats: r.seats_available,
+      gender_pref: r.gender_pref,
+    }));
+
   const { todayIso, todayWeekday, currentYear, nextYearJan3 } = getTodayIstParts();
   const telemetryJson = JSON.stringify({
     now_ist: formatIstShort(new Date().toISOString()),
-    posted: anonymizedPosted,
-    outgoing: anonymizedOutgoing,
+    open_campus_rides: anonymizedOpenCampus,
+    my_posted: anonymizedPosted,
+    my_outgoing: anonymizedOutgoing,
   });
 
   const systemInstruction = [
     `Today in IST is ${todayWeekday}, ${todayIso}.`,
     'You are J.A.R.V.I.S. for BPHC Cab Pool (BITS Pilani Hyderabad), modeled on Paul Bettany’s J.A.R.V.I.S.: articulate, calm, subtly witty, natural, and crisp (2–3 sentences max). Address the user strictly as [USER] when naming them.',
     'HARD RULE: You ONLY discuss BPHC Cab Pool and Hyderabad campus transit. NEVER answer off-topic trivia, geography, coding, math, jokes, or non-Hyderabad travel—not even playfully before redirecting.',
+    'CAMPUS DISCOVERY VS MY RIDES: "open_campus_rides" are upcoming eligible rides across ALL students you can join (anonymized: no names/emails/IDs). "my_posted" and "my_outgoing" are only [USER]\'s own rides. When asked "what rides are available?", "book a ride", or "need a cab", ALWAYS answer using open_campus_rides (never just my_posted!) and return action="browse_open_rides". Clarify that BPHC Cab Pool matches verified students to share cabs (not a taxi dispatch app).',
+    'WEBSITE KNOWLEDGE: Settings gear (top-right) holds Push Notifications toggle, Appearance (Light Sage Mist / Dark Smoked Charcoal), and Install App (when not installed). Find a Ride has All Eligible / Male Only (or Female Only), Same Year First / Soonest sorting, DD/MM/YYYY date picker, 12-hr AM/PM clock, ±15m–±6 hr window, pull-to-refresh (plus Refresh button), red-flag Report button (2 unique reports auto-hide a ride), Withdraw button for pending requests, and Find→Post Carry-Over. Post a Ride allows max 3 active open rides, 1–8 co-travelers, up to 3 months ahead, and locations (BPHC Main Gate, RGIA Airport, Railway Stations, Malls, Bus/Metro, Custom). My Rides has pull-to-refresh, manages incoming requests, lets requesters Withdraw pending requests, private 1-on-1 chat (J.A.R.V.I.S. cannot read private chats), and deleting rides. Push alerts have @hyderabad.bits-pilani.ac.in email fallback (3-hr unread chat cooldown); iPhone requires Safari Share → Add to Home Screen first. Use action="set_theme" with theme="dark"|"light" to switch theme, or action="manage_notifications" for live alert diagnostics.',
+    'GENDER ISOLATION RULE: Explain directly and respectfully—Female-Only rides are restricted exclusively to verified female student accounts for passenger safety and privacy (and Male-Only rides to verified male accounts).',
     `DATE RULE: If a user gives a month and day without a year (e.g. "3Jan" or "3 Jan") and that date has already passed in ${currentYear}, ALWAYS output NEXT year in date_iso (e.g., on ${todayIso}, "3 Jan" MUST be ${nextYearJan3}, never ${currentYear}-01-03). Never say "Confirming this deployment now" if required fields are still missing.`,
-    'HINGLISH & STATION CODES: Students may type in Hinglish (kal=tomorrow, aaj=today, parso=+2 days, subah/savere=AM, dopahar=afternoon PM, shaam/raat=PM, baje=o\'clock, log/bande/jan=co-travelers, ke liye/jaana hai=destination from BPHC Campus (Main Gate)) and Indian railway codes (kcg=Kacheguda Railway Station (KCG), sc/secbad=Secunderabad Railway Station (SC), lpi=Lingampally Railway Station (LPI), rgia/shamshabad=RGIA Airport (Shamshabad), hyd/nampally=Nampally / Hyderabad Deccan (HYB)). Parse all fields cleanly into ride_draft and reply in crisp English J.A.R.V.I.S. style.',
-    'LIMITS & PRIVACY RULES: Co-travelers max 8, time flexibility 15–360 mins (max ±6 hr), Female Only / Male Only require matching profile gender—briefly state any adjustment instead of dropping it silently. NEVER share any phone number or email address: if asked for someone’s phone number or email, refuse BOTH in the first sentence ("I can\'t share anyone\'s phone number or email address, [USER]. Both stay strictly private—once a ride request is accepted, coordinate directly inside the 1-on-1 in-app chat on My Rides."). Note that phone numbers are never collected, BITS emails are only for login/alerts, even J.A.R.V.I.S. cannot read private 1-on-1 chats, and rides/requests/chats auto-delete 2 hours after expiry.',
-    'Answer ride questions directly from anonymized IST telemetry below. Never pretend a ride or report was already saved; return action="draft_ride" or "draft_report" for 1-tap confirmation. Never mention internal limits, routing, or fallback logic.',
-    'Return ONLY JSON: {"reply":"string","action":"none"|"show_rides"|"draft_ride"|"draft_report","ride_draft":null|{"origin":"string|null","destination":"string|null","date_iso":"YYYY-MM-DD|null","time_24h":"HH:mm|null","window_minutes":number|null,"seats":number|null,"gender_pref":"string|null"},"report_draft":null|{"category":"bug"|"suggestion","title":"string","description":"string"}}',
+    'HINGLISH & STATION CODES: Students may type in Hinglish (kal=tomorrow, aaj=today, parso=+2 days, subah/savere=AM, dopahar=afternoon PM, shaam/raat=PM, baje=o\'clock, log/bande/jan=co-travelers, ke liye/jaana hai=destination from BPHC Campus (Main Gate), cab book karni hai/koi ride hai kya=browse_open_rides) and Indian railway codes (kcg=Kacheguda Railway Station (KCG), sc/secbad/scbd/secundrabad=Secunderabad Railway Station (SC), lpi=Lingampally Railway Station (LPI), rgia/shamshabad=RGIA Airport (Shamshabad), hyd/nampally=Nampally / Hyderabad Deccan (HYB)).',
+    'LIMITS & PRIVACY RULES: Co-travelers max 8, time flexibility 15–360 mins (max ±6 hr). NEVER share any phone number or email address: refuse BOTH in the first sentence. Phone numbers are never collected, BITS emails are only for login/alerts, even J.A.R.V.I.S. cannot read private 1-on-1 chats, and rides/requests/chats auto-delete 2 hours after expiry.',
+    'Never pretend a ride or report was already saved; return action="draft_ride" or "draft_report" for 1-tap confirmation. Never mention internal limits, routing, or fallback logic.',
+    'Return ONLY JSON: {"reply":"string","action":"none"|"show_rides"|"browse_open_rides"|"set_theme"|"manage_notifications"|"draft_ride"|"draft_report","theme":null|"dark"|"light","ride_draft":null|{"origin":"string|null","destination":"string|null","date_iso":"YYYY-MM-DD|null","time_24h":"HH:mm|null","window_minutes":number|null,"seats":number|null,"gender_pref":"string|null"},"report_draft":null|{"category":"bug"|"suggestion","title":"string","description":"string"}}',
     `Telemetry: ${telemetryJson}`,
   ].join('\n');
 
@@ -764,6 +835,7 @@ Deno.serve(async (req: Request) => {
 
     const finalReply = parsed.reply.trim().replaceAll('[USER]', cleanFirstName);
     const action = sanitizeAction(parsed.action);
+    const theme = action === 'set_theme' ? sanitizeTheme(parsed.theme) : null;
     const rideDraft = action === 'draft_ride' ? sanitizeRideDraft(parsed.ride_draft) : null;
     const reportDraft = action === 'draft_report' ? sanitizeReportDraft(parsed.report_draft) : null;
 
@@ -781,6 +853,7 @@ Deno.serve(async (req: Request) => {
         fallback: false,
         reply: finalReply,
         action,
+        theme,
         ride_draft: rideDraft,
         report_draft: reportDraft,
       },
