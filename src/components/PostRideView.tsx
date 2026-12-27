@@ -1021,7 +1021,7 @@ export function PostRideView({
               <span>Zero phone numbers stored</span>
             </div>
             <p className="text-[#5E6B63] dark:text-[#A5B3AA] leading-relaxed">
-              Interested students send a join request with their verified BITS ID. You choose whether to accept and open a private 1-on-1 chat (auto-deleted 2 hours after departure).
+              Interested students send a join request with their verified BITS email. You choose whether to accept and open a private 1-on-1 chat (permanently deleted 2 hours after the ride expires).
             </p>
           </div>
         </section>

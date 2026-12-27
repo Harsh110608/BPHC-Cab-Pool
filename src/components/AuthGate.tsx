@@ -320,12 +320,15 @@ export function AuthGate({
             accounts.
           </p>
 
-          <div className="mt-3 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2]/80 dark:border-[rgba(169,201,179,0.12)] dark:bg-[#1F2629]/75 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#5E6B63] dark:text-[#98A69E] space-y-1">
+          <div className="mt-3 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2]/80 dark:border-[rgba(169,201,179,0.12)] dark:bg-[#1F2629]/75 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#5E6B63] dark:text-[#98A69E] space-y-1.5">
             <p>
-              • Only your <strong className="font-medium text-[#2D3430] dark:text-[#D5DFD8]">name and BITS email</strong> are shared to verify campus students and match your batch — zero access to your Gmail, Drive, or personal data.
+              • Google Sign-In only verifies your <strong className="font-medium text-[#2D3430] dark:text-[#D5DFD8]">name and BITS email</strong> to confirm campus membership and detect your batch — never your Gmail, Drive, contacts, or password.
             </p>
             <p>
-              • All rides and chats auto-delete <strong className="font-medium text-[#2D3430] dark:text-[#D5DFD8]">2 hours after departure</strong>.
+              • Your details stay <strong className="font-medium text-[#2D3430] dark:text-[#D5DFD8]">strictly inside BPHC Cab Pool</strong>. A ride poster only sees your name and BITS email if you send them a request.
+            </p>
+            <p>
+              • All rides, requests, and chats are <strong className="font-medium text-[#2D3430] dark:text-[#D5DFD8]">permanently deleted 2 hours after the ride expires</strong>.
             </p>
           </div>
 
@@ -337,25 +340,25 @@ export function AuthGate({
               <li className="flex items-start gap-2.5">
                 <Lock className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
                 <span>
-                  Zero stored phone numbers—we never ask for your number on signup or ride posting.
+                  Zero stored phone numbers — we never ask for your number when you sign up or post a ride.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <MessageSquareLock className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
                 <span>
-                  Approval-only private 1-on-1 chat: review a student&apos;s verified BITS ID before accepting.
+                  Approval-only 1-on-1 chat — nobody can message you until you review their verified BITS email and tap Accept.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
                 <span>
-                  All rides, requests, and chat messages auto-delete 2 hours after the ride expires.
+                  Temporary by design — rides, requests, and chat messages are automatically wiped 2 hours after the ride window ends.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[#46604E] dark:text-[#88B899] mt-0.5" aria-hidden="true" />
                 <span>
-                  Gender-specific rides are strictly isolated and protected by a 5-requests/day limit.
+                  Female-only &amp; male-only rides stay strictly separate, backed by a 5-requests/day anti-spam limit.
                 </span>
               </li>
             </ul>

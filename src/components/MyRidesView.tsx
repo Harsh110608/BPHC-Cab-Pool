@@ -855,7 +855,7 @@ export function MyRidesView({
               className="w-full rounded-xl border border-[rgba(71,95,78,0.18)] bg-[#F8F7F4] px-3.5 py-2.5 text-sm text-[#2D3430] placeholder:text-[#5E6B63]/65 shadow-2xs focus:border-[#46604E] focus:ring-2 focus:ring-[#46604E]/20 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:placeholder:text-[#8EA195]"
             />
             <p className="text-[11px] text-[#5E6B63] dark:text-[#A5B3AA]">
-              Only visible inside your private 1-on-1 chat. Auto-deletes 2 hours after departure.
+              Only visible inside your private 1-on-1 chat. Permanently deleted 2 hours after the ride expires.
             </p>
           </div>
 
