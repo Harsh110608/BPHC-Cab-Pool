@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Lightbulb,
   Loader2,
   RefreshCw,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -32,7 +35,20 @@ export function SuggestionInboxModal({
   const [filter, setFilter] = useState<'open' | 'reviewed'>('open');
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  function handleCopyEmail(itemId: string, email: string) {
+    void navigator.clipboard
+      ?.writeText(email)
+      .then(() => {
+        setCopiedId(itemId);
+        window.setTimeout(() => {
+          setCopiedId((prev) => (prev === itemId ? null : prev));
+        }, 2000);
+      })
+      .catch(() => {});
+  }
 
   const loadSuggestions = useCallback(async () => {
     setLoading(true);
@@ -243,6 +259,46 @@ export function SuggestionInboxModal({
                     key={item.id}
                     className="rounded-2xl border border-[rgba(71,95,78,0.14)] bg-[#F1F5F2]/80 dark:border-[rgba(169,201,179,0.14)] dark:bg-[#1F2629] p-4 space-y-2.5"
                   >
+                    {(item.reporter_name || item.reporter_email) && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[rgba(71,95,78,0.1)] dark:border-[rgba(169,201,179,0.1)]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <User className="h-3.5 w-3.5 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+                          <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs">
+                            {item.reporter_name && (
+                              <span className="font-semibold text-[#2D3430] dark:text-[#EEF3EF] truncate">
+                                {item.reporter_name}
+                              </span>
+                            )}
+                            {item.reporter_email && (
+                              <span className="text-[#5E6B63] dark:text-[#A5B3AA] break-all">
+                                {item.reporter_email}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {item.reporter_email && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyEmail(item.id, item.reporter_email!)}
+                            aria-label={`Copy reporter email ${item.reporter_email}`}
+                            className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-2 py-1 text-[11px] font-medium text-[#3A5442] hover:bg-[#E1ECE4] dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#A8CEB4] dark:hover:bg-[#2A332F] cursor-pointer"
+                          >
+                            {copiedId === item.id ? (
+                              <>
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" aria-hidden="true" />
+                                <span>Copy email</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
                     <p className="text-sm text-[#2D3430] dark:text-[#EEF3EF] whitespace-pre-wrap break-words leading-snug">
                       {item.message}
                     </p>

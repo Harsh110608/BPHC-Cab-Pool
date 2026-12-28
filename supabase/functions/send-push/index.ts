@@ -13,6 +13,8 @@ interface PushWebhookPayload {
   message_preview?: string;
   bug_id?: string;
   admin_user_id?: string;
+  reporter_name?: string;
+  reporter_email?: string;
   device_info?: string;
 }
 
@@ -128,6 +130,8 @@ Deno.serve(async (req: Request) => {
     message_preview,
     bug_id,
     admin_user_id,
+    reporter_name,
+    reporter_email,
     device_info,
   } = body;
 
@@ -162,7 +166,7 @@ Deno.serve(async (req: Request) => {
   if (isBugReportEvent) {
     const { data: bugRow, error: bugError } = await admin
       .from('bug_reports')
-      .select('id, message, device_info')
+      .select('id, message, device_info, reporter_name, reporter_email')
       .eq('id', bug_id)
       .maybeSingle();
 
@@ -201,16 +205,38 @@ Deno.serve(async (req: Request) => {
       (typeof message_preview === 'string' && message_preview) ||
       'New glitch reported';
     const cleanSnippet = rawSnippet.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 100);
+    const rawReporterName =
+      (typeof bugRow.reporter_name === 'string' && bugRow.reporter_name) ||
+      (typeof reporter_name === 'string' && reporter_name) ||
+      '';
+    const cleanReporterName = rawReporterName.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 50);
+    const rawReporterEmail =
+      (typeof bugRow.reporter_email === 'string' && bugRow.reporter_email) ||
+      (typeof reporter_email === 'string' && reporter_email) ||
+      '';
+    const cleanReporterEmail = rawReporterEmail.trim().replace(/[\r\n\t]+/g, '').slice(0, 80);
     const rawDevice =
       (typeof bugRow.device_info === 'string' && bugRow.device_info) ||
       (typeof device_info === 'string' && device_info) ||
       '';
     const cleanDevice = rawDevice.trim().replace(/[\r\n\t]+/g, ' ').slice(0, 60);
 
+    const reporterTag = cleanReporterName
+      ? cleanReporterEmail
+        ? `${cleanReporterName} (${cleanReporterEmail})`
+        : cleanReporterName
+      : cleanReporterEmail;
+
+    const bodyParts = [
+      reporterTag ? `From ${reporterTag}` : '',
+      cleanSnippet,
+      cleanDevice,
+    ].filter(Boolean);
+
     notificationPayload = {
       type: 'bug_report',
       title: 'BPHC Cab Pool — New Glitch Report',
-      body: cleanDevice ? `${cleanSnippet} • ${cleanDevice}` : cleanSnippet,
+      body: bodyParts.join(' • ').slice(0, 180),
       url: '/BPHC-Cab-Pool/?bugs=open',
       tag: `bug-report-${bug_id}`,
     };

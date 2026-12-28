@@ -21,6 +21,8 @@ export type Database = {
           device_info: string | null
           id: string
           message: string
+          reporter_email: string | null
+          reporter_name: string | null
           status: string
           user_id: string | null
         }
@@ -31,6 +33,8 @@ export type Database = {
           device_info?: string | null
           id?: string
           message: string
+          reporter_email?: string | null
+          reporter_name?: string | null
           status?: string
           user_id?: string | null
         }
@@ -40,6 +44,8 @@ export type Database = {
           device_info?: string | null
           id?: string
           message?: string
+          reporter_email?: string | null
+          reporter_name?: string | null
           status?: string
           user_id?: string | null
         }
@@ -78,6 +84,8 @@ export type Database = {
           current_screen: string | null
           id: string
           message: string
+          reporter_email: string | null
+          reporter_name: string | null
           status: string
           user_id: string | null
         }
@@ -87,6 +95,8 @@ export type Database = {
           current_screen?: string | null
           id?: string
           message: string
+          reporter_email?: string | null
+          reporter_name?: string | null
           status?: string
           user_id?: string | null
         }
@@ -95,6 +105,8 @@ export type Database = {
           current_screen?: string | null
           id?: string
           message?: string
+          reporter_email?: string | null
+          reporter_name?: string | null
           status?: string
           user_id?: string | null
         }

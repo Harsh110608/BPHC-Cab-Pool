@@ -10,6 +10,7 @@ export interface QueryNeedResult {
     | 'theme_settings_help'
     | 'gender_isolation_help'
     | 'report_ride_help'
+    | 'app_features_overview'
     | 'browse_open_rides';
 }
 
@@ -315,6 +316,11 @@ const DOMAIN_SINGLE_WORDS = new Set([
   'suggest',
   'feature',
   'idea',
+  'features',
+  'parameters',
+  'parameter',
+  'model',
+  'capabilities',
   'clock',
   'picker',
   'circular',
@@ -583,6 +589,19 @@ export function computeQueryNeed(
         complexityK: 0,
         bypassRemote: true,
         localOverrideIntent: 'gender_isolation_help',
+      };
+    }
+
+    const isFeaturesOverviewReq =
+      /\b(?:all\s+(?:the\s+)?features|website\s+features|app\s+features|know\s+(?:website\s+)?features|what\s+features|list\s+features|features\s+of\s+(?:this|the)\s+(?:website|app|site)|how\s+many\s+parameters|parameter\s+count|ai\s+model)\b/i.test(
+        safeText
+      );
+    if (isFeaturesOverviewReq) {
+      return {
+        needScore: 0,
+        complexityK: 0,
+        bypassRemote: true,
+        localOverrideIntent: 'app_features_overview',
       };
     }
 

@@ -1,4 +1,4 @@
-import { BellRing, Car, ListChecks, LogOut, PlusCircle, Search, Settings } from 'lucide-react';
+import { Car, ListChecks, LogOut, PlusCircle, Search, Settings } from 'lucide-react';
 import { usePushAlerts } from '../context/PushAlertsContext';
 import { NotificationBell } from './NotificationBell';
 
@@ -31,8 +31,8 @@ export function NavBar({
   onNavigateToMyRides,
   onSignOut,
 }: NavBarProps) {
-  const { status: pushStatus, busy: pushBusy, handleAlertAction } = usePushAlerts();
-  const showHeaderEnableAlerts = pushStatus !== 'enabled' && pushStatus !== 'unsupported';
+  const { status: pushStatus } = usePushAlerts();
+  const alertsNeedAttention = pushStatus !== 'enabled' && pushStatus !== 'unsupported';
 
   return (
     <>
@@ -125,33 +125,28 @@ export function NavBar({
             })}
           </nav>
 
-          {/* Right Control Cluster: Turn On Alerts (only while OFF) + Bell + Settings + Sign out */}
+          {/* Right Control Cluster: Bell + Settings (subtle dot when alerts off) + Sign out */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {showHeaderEnableAlerts && (
-              <button
-                type="button"
-                disabled={pushBusy}
-                onClick={() => void handleAlertAction()}
-                aria-label="Turn on instant alerts"
-                title="Turn on instant alerts"
-                className="botanical-btn min-h-9 sm:min-h-10 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#46604E] px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs font-semibold text-[#F8F7F4] shadow-2xs hover:bg-[#3A5141] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 whitespace-nowrap cursor-pointer shrink-0"
-              >
-                <BellRing className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">{pushBusy ? 'Enabling...' : 'Turn On Alerts'}</span>
-                <span className="sm:hidden">Alerts</span>
-              </button>
-            )}
-
             <NotificationBell onNavigateToMyRides={onNavigateToMyRides} />
 
             <button
               type="button"
               onClick={onOpenSettings}
-              aria-label="Settings and theme"
-              title="Settings & appearance"
-              className="botanical-btn min-h-9 min-w-9 sm:min-h-10 sm:min-w-10 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-2 sm:px-2.5 py-2 text-xs font-semibold text-[#2D3430] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.16)] dark:bg-[#181D20] dark:text-[#EEF3EF] dark:hover:bg-[#222926] cursor-pointer shrink-0"
+              aria-label={alertsNeedAttention ? 'Settings, theme, and alerts off' : 'Settings and theme'}
+              title={
+                alertsNeedAttention
+                  ? 'Settings & appearance — push alerts are off'
+                  : 'Settings & appearance'
+              }
+              className="botanical-btn relative min-h-9 min-w-9 sm:min-h-10 sm:min-w-10 inline-flex items-center justify-center rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-2 sm:px-2.5 py-2 text-xs font-semibold text-[#2D3430] shadow-2xs hover:bg-[#E1ECE4]/70 dark:border-[rgba(169,201,179,0.16)] dark:bg-[#181D20] dark:text-[#EEF3EF] dark:hover:bg-[#222926] cursor-pointer shrink-0"
             >
               <Settings className="h-4 w-4 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+              {alertsNeedAttention && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#D97706] dark:bg-[#FBBF24] ring-2 ring-[#F8F7F4] dark:ring-[#181D20]"
+                />
+              )}
             </button>
 
             <button

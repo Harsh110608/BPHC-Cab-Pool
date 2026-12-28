@@ -1118,26 +1118,31 @@ export function FindRidesView({
             </p>
           </div>
 
-          <div className="flex flex-wrap justify-end gap-2.5">
-            <button
-              type="button"
-              onClick={closeRequestModal}
-              className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={sendingRequest}
-              className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[#46604E] px-5 py-2 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 cursor-pointer"
-            >
-              {sendingRequest ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Send className="h-4 w-4" aria-hidden="true" />
-              )}
-              {sendingRequest ? 'Sending...' : 'Send Request'}
-            </button>
+          <div className="space-y-2">
+            <div className="flex flex-wrap justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={closeRequestModal}
+                className="min-h-11 rounded-xl border border-[rgba(71,95,78,0.16)] bg-[#F8F7F4] px-4 py-2 text-sm font-medium text-[#333A42] hover:bg-[#E1ECE4]/60 dark:border-[rgba(169,201,179,0.18)] dark:bg-[#222926] dark:text-[#EEF3EF] dark:hover:bg-[#2A332F] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={sendingRequest}
+                className="min-h-11 inline-flex items-center gap-1.5 rounded-xl bg-[#46604E] px-5 py-2 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 cursor-pointer"
+              >
+                {sendingRequest ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Send className="h-4 w-4" aria-hidden="true" />
+                )}
+                {sendingRequest ? 'Sending...' : 'Send Request'}
+              </button>
+            </div>
+            <p className="text-center text-[11px] text-[#5E6B63] dark:text-[#A5B3AA]">
+              No phone numbers needed — private 1-on-1 chat unlocks in My Rides once accepted.
+            </p>
           </div>
         </form>
       </dialog>

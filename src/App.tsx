@@ -15,12 +15,15 @@ import { PostRideView } from './components/PostRideView';
 import { PrivacyModal } from './components/PrivacyModal';
 import { ProfileSetupModal, type ProfileRow } from './components/ProfileSetupModal';
 import { SettingsModal } from './components/SettingsModal';
-import { SmartAlertsTipBanner } from './components/SmartAlertsTipBanner';
 import { SuggestionInboxModal } from './components/SuggestionInboxModal';
 import { SuggestionModal } from './components/SuggestionModal';
 import { FiltersProvider, clearStoredFilters, useRideFilters } from './context/FiltersContext';
 import { NotificationsProvider } from './context/NotificationsContext';
-import { PushAlertsProvider, usePushAlerts } from './context/PushAlertsContext';
+import {
+  NOTIF_PROMPT_SNOOZE_KEY,
+  PushAlertsProvider,
+  usePushAlerts,
+} from './context/PushAlertsContext';
 import { PwaInstallProvider } from './context/PwaInstallContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { computeAcademicYearInfo } from './lib/academicYear';
@@ -90,8 +93,11 @@ function AppShell() {
   const [accessDeniedMessage, setAccessDeniedMessage] = useState<string | null>(() =>
     readOAuthErrorFromUrl()
   );
+  const initialTabParamRef = useRef<string | null>(
+    new URLSearchParams(window.location.search).get('tab')
+  );
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
-    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    const tabParam = initialTabParamRef.current;
     if (tabParam === 'my-rides' || tabParam === 'post' || tabParam === 'find') {
       return tabParam;
     }
@@ -240,6 +246,11 @@ function AppShell() {
           // Ignore storage failures
         }
       }
+      try {
+        localStorage.removeItem(NOTIF_PROMPT_SNOOZE_KEY);
+      } catch {
+        // Ignore storage failures
+      }
       sessionUserIdRef.current = null;
       profileLoadedForRef.current = null;
       clearStoredFilters();
@@ -311,10 +322,12 @@ function AppShell() {
         return;
       }
       if (event === 'SIGNED_IN') {
-        const tabParam = new URLSearchParams(window.location.search).get('tab');
+        const tabParam =
+          initialTabParamRef.current ?? new URLSearchParams(window.location.search).get('tab');
         if (!tabParam) {
           setActiveTab('find');
         }
+        initialTabParamRef.current = null;
       }
       void handleSession(nextSession, event);
     });
@@ -417,6 +430,11 @@ function AppShell() {
       } catch {
         // Ignore storage errors
       }
+    }
+    try {
+      localStorage.removeItem(NOTIF_PROMPT_SNOOZE_KEY);
+    } catch {
+      // Ignore storage errors
     }
     sessionUserIdRef.current = null;
     profileLoadedForRef.current = null;
@@ -541,8 +559,6 @@ function AppShell() {
           </div>
 
           <main id="main-content" tabIndex={-1} className="relative z-10 mx-auto w-full max-w-4xl min-w-0 flex-1 px-4 py-6">
-            <SmartAlertsTipBanner />
-
             {activeTab === 'find' && (
               <FindRidesView
                 key={feedRefreshKey}

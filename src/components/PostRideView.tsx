@@ -1026,14 +1026,19 @@ export function PostRideView({
           </div>
         </section>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-3 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-        >
-          {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {submitting ? 'Checking matching rides...' : 'Post Ride'}
-        </button>
+        <div className="space-y-1.5">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full min-h-12 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#46604E] px-5 py-3 text-sm font-semibold text-white shadow-sm transition duration-200 hover:bg-[#3A5141] active:scale-[0.98] dark:bg-[#4C8261] dark:hover:bg-[#599470] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+          >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+            {submitting ? 'Checking matching rides...' : 'Post Ride'}
+          </button>
+          <p className="text-center text-[11px] text-[#5E6B63] dark:text-[#A5B3AA]">
+            No phone numbers needed — private 1-on-1 chat unlocks in My Rides once accepted.
+          </p>
+        </div>
       </form>
 
       {/* Smart Pre-Post Matching Rides Modal */}

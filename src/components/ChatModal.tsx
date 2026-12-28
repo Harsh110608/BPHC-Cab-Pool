@@ -325,13 +325,10 @@ export function ChatModal({ chatTarget, currentUserId, onClose }: ChatModalProps
                 <div className="ml-auto h-10 w-1/2 rounded-2xl bg-[#D5E6DA]/80 dark:bg-[#2A3830] animate-pulse" />
               </div>
             ) : messages.length === 0 ? (
-              <div className="my-auto py-12 text-center space-y-1.5">
-                <p className="text-sm font-semibold text-[#2D3430] dark:text-[#EEF3EF]">
-                  Private chat is ready
-                </p>
-                <p className="text-xs text-[#5E6B63] dark:text-[#A5B3AA] max-w-xs mx-auto">
-                  Say hi, share your pickup spot, or drop your WhatsApp number to coordinate the cab.
-                </p>
+              <div className="my-auto py-10 flex justify-center">
+                <div className="max-w-xs rounded-2xl border border-[#C6DBC9] bg-[#E1ECE4]/75 px-4 py-3 text-center text-xs leading-relaxed text-[#3A5442] shadow-2xs dark:border-[rgba(169,201,179,0.18)] dark:bg-[#232D29]/85 dark:text-[#A8CEB4]">
+                  You&apos;re matched! Coordinate your pickup gate and fare split here — this chat auto-deletes 2 hours after departure.
+                </div>
               </div>
             ) : (
               messages.map((msg) => {

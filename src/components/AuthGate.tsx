@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Car, Check, Clock, Copy, ExternalLink, Loader2, Lock, MessageSquareLock, ShieldCheck } from 'lucide-react';
+import { Car, Check, CheckCircle2, Clock, Copy, ExternalLink, Loader2, Lock, MessageCircle, MessageSquareLock, Search, ShieldCheck } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { GOOGLE_CLIENT_ID, isCampusEmail } from '../lib/constants';
 import { isEmbeddedWebView } from '../lib/device';
@@ -319,6 +319,25 @@ export function AuthGate({
             </span>{' '}
             accounts.
           </p>
+
+          {/* Compact 3-Step Flow */}
+          <div
+            aria-label="How it works"
+            className="mt-3 flex flex-col gap-1.5 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2]/85 px-3.5 py-2.5 text-[11px] font-medium text-[#3A5442] dark:border-[rgba(169,201,179,0.14)] dark:bg-[#1F2629]/80 dark:text-[#A8CEB4]"
+          >
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <Search className="h-3.5 w-3.5 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+              <span>1. Find/post a ride</span>
+            </div>
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+              <span>2. Accept or request to join</span>
+            </div>
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <MessageCircle className="h-3.5 w-3.5 shrink-0 text-[#46604E] dark:text-[#88B899]" aria-hidden="true" />
+              <span>3. Chat 1 on 1 privately in chatbox</span>
+            </div>
+          </div>
 
           <div className="mt-3 rounded-2xl border border-[rgba(71,95,78,0.12)] bg-[#F1F5F2]/80 dark:border-[rgba(169,201,179,0.12)] dark:bg-[#1F2629]/75 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#5E6B63] dark:text-[#98A69E] space-y-1.5">
             <p>

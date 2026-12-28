@@ -454,7 +454,12 @@ export default function CabAssistantDrawer({
     markChatAsRead,
     markAllJarvisBriefed,
   } = useNotifications();
-  const { enableAlertsDirectly, resyncAlertsDirectly, getPushDiagnostics } = usePushAlerts();
+  const {
+    enableAlertsDirectly,
+    resyncAlertsDirectly,
+    getPushDiagnostics,
+    triggerContextualAlertPrompt,
+  } = usePushAlerts();
   const { isDark, setThemeMode } = useTheme();
 
   const [messages, setMessages] = useState<AssistantMessage[]>(() => [
@@ -837,6 +842,19 @@ export default function CabAssistantDrawer({
             '3. Rides reported by 2 unique verified students are automatically hidden from campus listings (you can also use Log Incident / Idea above for app bugs).',
           ],
           coachActions: ['find'],
+        };
+      case 'app_features_overview':
+        return {
+          text: `Here is the complete feature brief for BPHC Cab Pool, ${safeName}:`,
+          bullets: [
+            'Ride Discovery & Posting: Search or post campus/Hyderabad cab splits (BPHC Main Gate, RGIA Airport, Railway Stations, Malls, Metro/Bus Hubs, or Custom Location) up to 3 months ahead with DD/MM/YYYY dates, a circular 12-hr AM/PM clock, ±15m to ±6h windows, 1–8 co-travelers, Same Year First sorting (auto August batch roll-up), Find -> Post carry-over, Withdraw, Mark as Full, and pull-to-refresh.',
+            'Female-Only Isolation: Female students can post and filter strictly for Female Only rides (and male students for Male Only). Gender locks after profile setup and is enforced by database security rules so opposite-gender accounts can never see or join restricted rides.',
+            'Privacy & Auto-Expiry: Strict @hyderabad.bits-pilani.ac.in Google Sign-In, zero stored phone numbers, requester email visible only to the poster when requesting, 5 requests/day anti-spam cap, 2-report auto-hide, private approval-only 1-on-1 chat (unreadable even by J.A.R.V.I.S.), and automatic deletion 2 hours after ride expiry.',
+            'Instant Push Notifications & Installable App: Real-time push notifications directly on Android, Desktop, and iPhone Home Screen (3-step Safari -> Add to Home Screen setup), plus a Bell notification history center and automatic BITS email fallback.',
+            'Dark & Light Mode Themes: Switch anytime between Light (Sage Mist) and Dark (Smoked Charcoal) mode in Settings or using the quick theme button inside J.A.R.V.I.S.',
+            'J.A.R.V.I.S. AI Engine: Powered by a 16,420-parameter campus neural intent model (5,647 active weights across 20 intents) — checks your live ride status, deploys rides via chat with interactive calendar/clock/location pickers, toggles themes, guides iPhone/Android alert setup, and logs bug reports or feature ideas straight to the admin inbox.',
+          ],
+          coachActions: ['find', 'deploy', 'my_rides'],
         };
       case 'find_and_post_help':
         return {
@@ -1731,6 +1749,7 @@ export default function CabAssistantDrawer({
       setWizardField(null);
 
       onRideDeployed('Ride deployed! All open campus rides refreshed.');
+      triggerContextualAlertPrompt();
 
       scheduleAssistantReply(() => ({
         text: `Ride deployed, ${safeName}. Your ${draft.destination} dispatch is now live on the BPHC network—I'll notify you the moment a co-traveler requests in.`,
@@ -2461,6 +2480,22 @@ export default function CabAssistantDrawer({
       return;
     }
 
+    if (resolvedIntent === 'app_features_overview') {
+      if (existingMsgId) {
+        const turnIdx = replyTurnRef.current;
+        replyTurnRef.current += 1;
+        const payload = buildIntentResponse('app_features_overview', turnIdx, rawText);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === existingMsgId ? { id: existingMsgId, role: 'assistant', ...payload } : m))
+        );
+      } else {
+        scheduleAssistantReply((turnIdx) =>
+          buildIntentResponse('app_features_overview', turnIdx, rawText)
+        );
+      }
+      return;
+    }
+
     if (resolvedIntent === 'manage_notifications') {
       void runNotificationDiagnostics(existingMsgId);
       return;
@@ -2768,12 +2803,12 @@ export default function CabAssistantDrawer({
         </header>
 
         {/* Quick-Protocol Command Bar */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-[rgba(71,95,78,0.12)] bg-[#F1F5F2]/90 px-3 py-2 dark:border-[#5CE1B8]/15 dark:bg-[#0E1915]">
+        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5 border-b border-[rgba(71,95,78,0.12)] bg-[#F1F5F2]/90 px-2.5 sm:px-3 py-1.5 sm:py-2 dark:border-[#5CE1B8]/15 dark:bg-[#0E1915]">
           <button
             type="button"
             disabled={thinking}
             onClick={() => startPostRideFlow('')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#5CE1B8]/40 bg-[#0F241C] px-2.5 py-1 text-[11px] font-semibold text-[#A7F3D0] shadow-2xs transition hover:border-[#5CE1B8]/70 hover:bg-[#153126] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[#5CE1B8]/40 bg-[#0F241C] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10.5px] sm:text-[11px] font-semibold text-[#A7F3D0] shadow-2xs transition hover:border-[#5CE1B8]/70 hover:bg-[#153126] disabled:opacity-50 cursor-pointer"
           >
             <Rocket className="h-3 w-3 text-[#5CE1B8]" aria-hidden="true" />
             Deploy a Ride
@@ -2782,7 +2817,7 @@ export default function CabAssistantDrawer({
             type="button"
             disabled={thinking}
             onClick={() => void runLiveSummaryOrCoach('summary')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10.5px] sm:text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
           >
             <FileText className="h-3 w-3 text-[#46604E] dark:text-[#5CE1B8]" aria-hidden="true" />
             Summarize Brief
@@ -2791,7 +2826,7 @@ export default function CabAssistantDrawer({
             type="button"
             disabled={thinking}
             onClick={() => void runLiveSummaryOrCoach('coach')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10.5px] sm:text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
           >
             <Compass className="h-3 w-3 text-[#46604E] dark:text-[#5CE1B8]" aria-hidden="true" />
             Next Step Guide
@@ -2800,7 +2835,7 @@ export default function CabAssistantDrawer({
             type="button"
             disabled={thinking}
             onClick={handleQuickHelpMenu}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10.5px] sm:text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
           >
             <HelpCircle className="h-3 w-3 text-[#46604E] dark:text-[#5CE1B8]" aria-hidden="true" />
             System Help
@@ -2809,7 +2844,7 @@ export default function CabAssistantDrawer({
             type="button"
             disabled={thinking}
             onClick={() => openReportCard('bug', '')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10.5px] sm:text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
           >
             <Bug className="h-3 w-3 text-[#B8544E] dark:text-[#E08983]" aria-hidden="true" />
             Log Incident / Idea
@@ -2817,7 +2852,7 @@ export default function CabAssistantDrawer({
           <button
             type="button"
             onClick={() => setThemeMode(isDark ? 'light' : 'dark')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2.5 py-1 text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] cursor-pointer"
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10.5px] sm:text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] cursor-pointer"
           >
             {isDark ? (
               <>
@@ -2830,6 +2865,21 @@ export default function CabAssistantDrawer({
                 Switch to Dark Mode
               </>
             )}
+          </button>
+          <button
+            type="button"
+            disabled={thinking}
+            onClick={() => {
+              setMessages((prev) => [
+                ...prev,
+                { id: makeId(), role: 'user', text: 'Tell me all website features' },
+              ]);
+              executeLocalIntent('app_features_overview', 'Tell me all website features');
+            }}
+            className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10.5px] sm:text-[11px] font-semibold text-[#2D3430] transition hover:bg-[#E1ECE4] dark:border-[#5CE1B8]/25 dark:bg-[#14221C] dark:text-[#D5E6DC] dark:hover:bg-[#1B2D25] disabled:opacity-50 cursor-pointer"
+          >
+            <Sparkles className="h-3 w-3 text-[#46604E] dark:text-[#5CE1B8]" aria-hidden="true" />
+            Know Features
           </button>
         </div>
 
@@ -3903,10 +3953,10 @@ export default function CabAssistantDrawer({
               placeholder={
                 wizardField
                   ? `Enter ${wizardField === 'coTravelers' ? 'co-travelers (1–8)' : wizardField} or cancel...`
-                  : 'Ask J.A.R.V.I.S. anything...'
+                  : 'Try: open rides, dark mode...'
               }
               aria-label="Message J.A.R.V.I.S."
-              className="min-w-0 flex-1 rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-3 py-2 text-xs sm:text-sm text-[#2D3430] placeholder:text-[#5E6B63]/70 focus:border-[#46604E] focus:outline-none dark:border-[#5CE1B8]/25 dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#8EA195] dark:focus:border-[#5CE1B8]"
+              className="min-w-0 flex-1 rounded-xl border border-[rgba(71,95,78,0.2)] bg-[#F8F7F4] px-3 py-2 text-xs sm:text-sm text-[#2D3430] placeholder:text-[#5E6B63]/85 focus:border-[#46604E] focus:outline-none dark:border-[#5CE1B8]/25 dark:bg-[#101915] dark:text-[#E8EFEA] dark:placeholder:text-[#9BB0A3]/85 dark:focus:border-[#5CE1B8]"
             />
             <button
               type="submit"
